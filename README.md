@@ -25,7 +25,7 @@ This work includes material from the System Reference Document 5.2 ("SRD 5.2") b
 
 - `github-stats.json`: auto-generated GitHub statistics (updated by GitHub Actions)
 - `rpg-data.json`: RPG campaign tracker state
-- `darkstone.json`: Darkstone campaign data (460 KB; `rpg.html` fetches it lazily on first visit to the Characters tab, not on page load)
+- `darkstone.json`: the character shown on the Characters tab, slimmed from a D&D Beyond export by `scripts/slim-character.py` (~85 KB; `rpg.html` fetches it on first visit to the tab). Never commit a raw export: it contains D&D Beyond usernames and user IDs for you, the DM and the other players
 - `inventory.json`: campaign inventory data
 - `urls.json`: IndexNow submission payload (key, sitemap and key URLs) — not read by the site; POST it to an IndexNow endpoint by hand
 - `data/`: cached D&D 5e API data from the API's 2024 rules (SRD 5.2): ability scores, backgrounds, classes, conditions, equipment, feats, magic items, monsters, poisons, species, spells, weapon mastery properties, etc. (24 endpoints). `data/meta.json` records the `api_version`
@@ -46,6 +46,7 @@ The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each i
 
 ## Scripts
 
+- `scripts/slim-character.py`: turn a D&D Beyond character export into `darkstone.json`, keeping only the fields the character sheet reads (an allowlist, so new export fields are dropped by default): `python3 scripts/slim-character.py ~/Downloads/export.json darkstone.json`
 - `scripts/fetch-dnd-data.sh`: fetch and cache D&D 5e API data locally. All-or-nothing: data/ is only written once every endpoint has arrived and validated. In the deploy workflow, an API failure falls back to the set currently live on the site (`DND_FALLBACK_URL`), keeping its real sync date
 - `scripts/check-structure.sh`: diagnostic script to validate `rpg.html` structure
 - `scripts/fetch-swn-data.sh`: clone the `octopusnz/swn` vault and rebuild `swn/content/` (manual — see Data above). Runs with the project venv (`.venv/`) when it exists; first-time setup, or after a Homebrew Python upgrade removes the venv's interpreter: `python3 -m venv --clear .venv && .venv/bin/pip install -r requirements.txt`
