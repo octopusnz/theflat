@@ -2456,19 +2456,62 @@ async loadInventory() {
 		return value.split(',').map(l => l.trim()).filter(l => l && l !== '-' && l.toLowerCase() !== 'none');
 	}
 
-	function getStatValue(list, statId) {
-		if (!Array.isArray(list)) return null;
-		const entry = list.find(item => item.id === statId);
-		return entry && entry.value !== null && entry.value !== undefined ? entry.value : null;
-	}
+	// ---- Character sheet ----------------------------------------------------
+	// Reads a D&D Beyond character export (darkstone.json) and lays it out like
+	// the 2024 (5.5e) character sheet. D&D Beyond stores the raw choices and
+	// modifiers rather than final numbers, so the totals (ability scores, HP,
+	// AC, saves, skills, spell slots, attacks) are worked out here.
 
-	function getAbilityScore(data, statId) {
-		const override = getStatValue(data.overrideStats, statId);
-		if (override !== null) return override;
-		const base = getStatValue(data.stats, statId) || 0;
-		const bonus = getStatValue(data.bonusStats, statId) || 0;
-		return base + bonus;
-	}
+	const CS_ABILITIES = [
+		{ id: 1, key: 'strength', short: 'STR', label: 'Strength' },
+		{ id: 2, key: 'dexterity', short: 'DEX', label: 'Dexterity' },
+		{ id: 3, key: 'constitution', short: 'CON', label: 'Constitution' },
+		{ id: 4, key: 'intelligence', short: 'INT', label: 'Intelligence' },
+		{ id: 5, key: 'wisdom', short: 'WIS', label: 'Wisdom' },
+		{ id: 6, key: 'charisma', short: 'CHA', label: 'Charisma' }
+	];
+
+	const CS_SKILLS = [
+		{ slug: 'athletics', label: 'Athletics', ability: 1 },
+		{ slug: 'acrobatics', label: 'Acrobatics', ability: 2 },
+		{ slug: 'sleight-of-hand', label: 'Sleight of Hand', ability: 2 },
+		{ slug: 'stealth', label: 'Stealth', ability: 2 },
+		{ slug: 'arcana', label: 'Arcana', ability: 4 },
+		{ slug: 'history', label: 'History', ability: 4 },
+		{ slug: 'investigation', label: 'Investigation', ability: 4 },
+		{ slug: 'nature', label: 'Nature', ability: 4 },
+		{ slug: 'religion', label: 'Religion', ability: 4 },
+		{ slug: 'animal-handling', label: 'Animal Handling', ability: 5 },
+		{ slug: 'insight', label: 'Insight', ability: 5 },
+		{ slug: 'medicine', label: 'Medicine', ability: 5 },
+		{ slug: 'perception', label: 'Perception', ability: 5 },
+		{ slug: 'survival', label: 'Survival', ability: 5 },
+		{ slug: 'deception', label: 'Deception', ability: 6 },
+		{ slug: 'intimidation', label: 'Intimidation', ability: 6 },
+		{ slug: 'performance', label: 'Performance', ability: 6 },
+		{ slug: 'persuasion', label: 'Persuasion', ability: 6 }
+	];
+
+	const CS_ALIGNMENTS = {
+		1: 'Lawful Good', 2: 'Neutral Good', 3: 'Chaotic Good',
+		4: 'Lawful Neutral', 5: 'Neutral', 6: 'Chaotic Neutral',
+		7: 'Lawful Evil', 8: 'Neutral Evil', 9: 'Chaotic Evil'
+	};
+
+	// D&D Beyond activation types.
+	const CS_ACTIVATION = { 0: 'No Action', 1: 'Action', 2: 'No Action', 3: 'Bonus Action', 4: 'Reaction', 5: 'Second', 6: 'Minute', 7: 'Hour', 8: 'Special' };
+	const CS_RESET = { 1: 'Short Rest', 2: 'Long Rest', 3: 'Day', 4: 'Charges', 5: 'Turn' };
+
+	// Multiclass spellcaster slots by combined caster level (PHB table).
+	const CS_MULTICLASS_SLOTS = [
+		[0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0],
+		[4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0], [4, 3, 2, 0, 0, 0, 0, 0, 0],
+		[4, 3, 3, 0, 0, 0, 0, 0, 0], [4, 3, 3, 1, 0, 0, 0, 0, 0], [4, 3, 3, 2, 0, 0, 0, 0, 0],
+		[4, 3, 3, 3, 1, 0, 0, 0, 0], [4, 3, 3, 3, 2, 0, 0, 0, 0], [4, 3, 3, 3, 2, 1, 0, 0, 0],
+		[4, 3, 3, 3, 2, 1, 0, 0, 0], [4, 3, 3, 3, 2, 1, 1, 0, 0], [4, 3, 3, 3, 2, 1, 1, 0, 0],
+		[4, 3, 3, 3, 2, 1, 1, 1, 0], [4, 3, 3, 3, 2, 1, 1, 1, 0], [4, 3, 3, 3, 2, 1, 1, 1, 1],
+		[4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]
+	];
 
 	function abilityMod(score) {
 		return Math.floor((score - 10) / 2);
@@ -2478,366 +2521,598 @@ async loadInventory() {
 		return value >= 0 ? `+${value}` : `${value}`;
 	}
 
-	function formatTrait(value) {
-		if (!value) return '';
-		if (Array.isArray(value)) return value.join(' ');
-		return String(value);
+	function getStatValue(list, statId) {
+		if (!Array.isArray(list)) return null;
+		const entry = list.find(item => item.id === statId);
+		return entry && entry.value !== null && entry.value !== undefined ? entry.value : null;
 	}
 
-	function stripHtml(value) {
-		if (!value) return '';
-		return String(value).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+	// D&D Beyond rules text is HTML. Rebuild it from a short list of safe tags
+	// (no attributes), so nothing from the file is injected as-is.
+	const CS_ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
+
+	function csSafeHtml(html) {
+		if (!html) return '';
+		const doc = new DOMParser().parseFromString(String(html), 'text/html');
+		const walk = node => Array.from(node.childNodes).map(child => {
+			if (child.nodeType === Node.TEXT_NODE) return escapeHtml(child.textContent);
+			if (child.nodeType !== Node.ELEMENT_NODE) return '';
+			const inner = walk(child);
+			const tag = child.tagName;
+			if (/^H[1-6]$/.test(tag)) return `<p><strong>${inner}</strong></p>`;
+			if (!CS_ALLOWED_TAGS.has(tag)) return inner;
+			if (tag === 'BR') return '<br>';
+			if (tag === 'TABLE') return `<div class="dnd-table-wrap"><table class="dnd-table">${inner}</table></div>`;
+			const name = tag.toLowerCase();
+			return `<${name}>${inner}</${name}>`;
+		}).join('');
+		return walk(doc.body);
+	}
+
+	function csPlainText(html) {
+		if (!html) return '';
+		const doc = new DOMParser().parseFromString(String(html), 'text/html');
+		return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+	}
+
+	// Works out every number on the sheet from the export.
+	function buildCharacter(data) {
+		const inventory = Array.isArray(data.inventory) ? data.inventory : [];
+		const classes = Array.isArray(data.classes) ? data.classes : [];
+		const level = classes.reduce((sum, cls) => sum + (cls.level || 0), 0) || 1;
+		const prof = Math.ceil(level / 4) + 1;
+
+		// Item modifiers apply only while the item is equipped, and attuned if
+		// it needs attunement.
+		const itemByDefinition = new Map(inventory.map(item => [item.definition?.id, item]));
+		const modifiers = [];
+		Object.entries(data.modifiers || {}).forEach(([source, list]) => {
+			(Array.isArray(list) ? list : []).forEach(mod => {
+				if (source === 'item') {
+					const item = itemByDefinition.get(mod.componentId);
+					if (!item || !item.equipped) return;
+					if (mod.requiresAttunement && item.definition?.canAttune && !item.isAttuned) return;
+				}
+				modifiers.push({ ...mod, source });
+			});
+		});
+		const has = (type, subType) => modifiers.some(m => m.type === type && m.subType === subType);
+		const sumBonus = subType => modifiers
+			.filter(m => m.type === 'bonus' && m.subType === subType)
+			.reduce((sum, m) => sum + (typeof m.value === 'number' ? m.value : 0), 0);
+
+		// Ability scores: base + bonuses (species, background, feats, items),
+		// raised by "set" items (e.g. Belt of Giant Strength), or overridden.
+		const scores = {};
+		CS_ABILITIES.forEach(ability => {
+			const override = getStatValue(data.overrideStats, ability.id);
+			let score = (getStatValue(data.stats, ability.id) || 0)
+				+ (getStatValue(data.bonusStats, ability.id) || 0)
+				+ sumBonus(`${ability.key}-score`);
+			modifiers.filter(m => m.type === 'set' && m.subType === `${ability.key}-score` && typeof m.value === 'number')
+				.forEach(m => { score = Math.max(score, m.value); });
+			scores[ability.id] = override !== null ? override : score;
+		});
+		const mod = id => abilityMod(scores[id]);
+
+		const saves = CS_ABILITIES.map(ability => {
+			const proficient = has('proficiency', `${ability.key}-saving-throws`);
+			const total = mod(ability.id) + (proficient ? prof : 0) + sumBonus('saving-throws') + sumBonus(`${ability.key}-saving-throws`);
+			return { ...ability, proficient, total };
+		});
+
+		const jackOfAllTrades = has('half-proficiency', 'ability-checks');
+		const skills = CS_SKILLS.map(skill => {
+			const expertise = has('expertise', skill.slug);
+			const proficient = expertise || has('proficiency', skill.slug);
+			const profPart = expertise ? prof * 2 : proficient ? prof : jackOfAllTrades ? Math.floor(prof / 2) : 0;
+			const total = mod(skill.ability) + profPart + sumBonus(skill.slug) + sumBonus('ability-checks');
+			return { ...skill, proficient, expertise, total };
+		});
+		const perception = skills.find(s => s.slug === 'perception').total;
+
+		// Armour class from equipped armour and shield.
+		const equippedArmor = inventory.filter(item => item.equipped && item.definition?.armorClass && [1, 2, 3].includes(item.definition.armorTypeId));
+		const armor = equippedArmor.sort((a, b) => b.definition.armorClass - a.definition.armorClass)[0];
+		const shield = inventory.find(item => item.equipped && item.definition?.armorTypeId === 4);
+		const dexMod = mod(2);
+		let armorClass;
+		if (armor) {
+			const def = armor.definition;
+			const dexPart = def.armorTypeId === 1 ? dexMod : def.armorTypeId === 2 ? Math.min(dexMod, 2) : 0;
+			armorClass = def.armorClass + dexPart + sumBonus('armored-armor-class');
+		} else {
+			armorClass = 10 + dexMod + sumBonus('unarmored-armor-class');
+		}
+		if (shield) armorClass += shield.definition.armorClass || 2;
+		armorClass += sumBonus('armor-class');
+		const armorNote = [armor?.definition?.name, shield ? 'Shield' : ''].filter(Boolean).join(' + ') || 'Unarmored';
+
+		// D&D Beyond's base hit points leave out Constitution.
+		const conPerLevel = mod(3) + sumBonus('hit-points-per-level');
+		const maxHp = data.overrideHitPoints ?? ((data.baseHitPoints || 0) + (data.bonusHitPoints || 0) + conPerLevel * level);
+		const tempHp = data.temporaryHitPoints || 0;
+		const currentHp = Math.max(0, maxHp - (data.removedHitPoints || 0));
+
+		// Heavy armour without the Strength it needs costs 10 ft of Speed.
+		let speed = (data.race?.weightSpeeds?.normal?.walk || 30) + sumBonus('speed') + sumBonus('speed-walking');
+		const strengthShort = armor?.definition?.strengthRequirement && scores[1] < armor.definition.strengthRequirement;
+		if (strengthShort) speed -= 10;
+		const speedNote = strengthShort ? `−10 ft: ${armor.definition.name} needs STR ${armor.definition.strengthRequirement}` : '';
+
+		const sizeMod = modifiers.find(m => m.type === 'size');
+		const size = sizeMod?.friendlySubtypeName || 'Medium';
+
+		// Proficiencies and training.
+		const proficiencies = modifiers.filter(m => m.type === 'proficiency');
+		const skillSlugs = new Set(CS_SKILLS.map(s => s.slug));
+		const unique = list => [...new Set(list)];
+		const armorTraining = unique(proficiencies.filter(m => /-armor$|^shields$/.test(m.subType)).map(m => m.friendlySubtypeName.replace(/ Armor$/, '')));
+		const weaponProfs = unique(proficiencies.filter(m => /-weapons$/.test(m.subType)).map(m => m.friendlySubtypeName));
+		const toolProfs = unique(proficiencies.filter(m => !/-armor$|^shields$|-weapons$|-saving-throws$/.test(m.subType) && !skillSlugs.has(m.subType)).map(m => m.friendlySubtypeName));
+		const languages = unique(modifiers.filter(m => m.type === 'language').map(m => m.friendlySubtypeName));
+
+		// Spellcasting: the first class that casts.
+		const caster = classes.find(cls => cls.definition?.spellCastingAbilityId);
+		const castingAbility = caster ? CS_ABILITIES.find(a => a.id === caster.definition.spellCastingAbilityId) : null;
+		const spellcasting = castingAbility ? {
+			ability: castingAbility,
+			modifier: mod(castingAbility.id),
+			saveDc: 8 + prof + mod(castingAbility.id) + sumBonus('spell-save-dc'),
+			attack: prof + mod(castingAbility.id) + sumBonus('spell-attacks')
+		} : null;
+
+		// Spell slots (D&D Beyond exports them as 0 available).
+		let slotCounts = [];
+		const casters = classes.filter(cls => cls.definition?.spellRules?.multiClassSpellSlotDivisor && cls.definition.name !== 'Warlock');
+		if (casters.length === 1) {
+			slotCounts = casters[0].definition.spellRules.levelSpellSlots?.[casters[0].level] || [];
+		} else if (casters.length > 1) {
+			const casterLevel = casters.reduce((sum, cls) => sum + Math.floor(cls.level / cls.definition.spellRules.multiClassSpellSlotDivisor), 0);
+			slotCounts = CS_MULTICLASS_SLOTS[Math.min(casterLevel, 20)];
+		}
+		const usedSlots = Array.isArray(data.spellSlots) ? data.spellSlots : [];
+		const slots = slotCounts.map((total, i) => ({
+			level: i + 1,
+			total,
+			used: usedSlots.find(s => s.level === i + 1)?.used || 0
+		})).filter(s => s.total > 0);
+
+		return {
+			data, level, prof, modifiers, scores, mod, saves, skills, sumBonus,
+			armorClass, armorNote, maxHp, currentHp, tempHp, speed, speedNote, size,
+			initiative: dexMod + sumBonus('initiative'),
+			passivePerception: 10 + perception + sumBonus('passive-perception'),
+			armorTraining, weaponProfs, toolProfs, languages, spellcasting, slots,
+			inventory, classes
+		};
+	}
+
+	// Fills in the {{...}} values in D&D Beyond feature text.
+	function csTemplate(text, ch, classLevel) {
+		return String(text || '').replace(/\{\{([^}]+)\}\}/g, (match, expr) => {
+			const [body, format = ''] = expr.split('#');
+			const [base, ...rules] = body.split('@');
+			let value = null;
+			const ability = name => CS_ABILITIES.find(a => a.short.toLowerCase() === name || a.key === name);
+			let m;
+			if ((m = base.match(/^modifier:(\w+)$/)) && ability(m[1])) value = ch.mod(ability(m[1]).id);
+			else if ((m = base.match(/^savedc:(\w+)$/)) && ability(m[1])) value = 8 + ch.prof + ch.mod(ability(m[1]).id);
+			else if (base === 'proficiency') value = ch.prof;
+			else if ((m = base.match(/^classlevel(?:\*(\d+))?$/))) value = classLevel * Number(m[1] || 1);
+			else if ((m = base.match(/^characterlevel(?:\*(\d+))?$/))) value = ch.level * Number(m[1] || 1);
+			if (value === null) return '—';
+			rules.forEach(rule => {
+				const r = rule.match(/^(min|max):(-?\d+)$/);
+				if (r) value = r[1] === 'min' ? Math.max(value, Number(r[2])) : Math.min(value, Number(r[2]));
+			});
+			return format === 'signed' ? formatMod(value) : String(value);
+		});
+	}
+
+	function csCastingTime(activation) {
+		if (!activation || !activation.activationType) return '—';
+		const unit = CS_ACTIVATION[activation.activationType] || '';
+		const count = activation.activationTime || 1;
+		if ([6, 7].includes(activation.activationType)) return `${count} ${unit}${count === 1 ? '' : 's'}`;
+		return count > 1 ? `${count} ${unit}s` : unit;
+	}
+
+	function csRange(range) {
+		if (!range) return '—';
+		const area = range.aoeType ? ` (${range.aoeValue}-ft ${range.aoeType})` : '';
+		if (range.origin === 'Ranged') return `${range.rangeValue} ft${area}`;
+		return `${range.origin || '—'}${area}`;
+	}
+
+	function csDots(total, filled, label) {
+		return `<span class="cs-dots" role="img" aria-label="${escapeHtml(label)}">${Array.from({ length: total }, (_, i) =>
+			`<span class="cs-dot${i < filled ? ' is-filled' : ''}"></span>`).join('')}</span>`;
+	}
+
+	function csBox(label, value, note = '', extraClass = '') {
+		return `<div class="cs-box ${extraClass}">
+			<div class="cs-box-value">${value}</div>
+			<div class="cs-box-label">${escapeHtml(label)}</div>
+			${note ? `<div class="cs-box-note">${escapeHtml(note)}</div>` : ''}
+		</div>`;
+	}
+
+	function csFeatureHtml({ name, meta = '', uses = null, description = '' }) {
+		const usesHtml = uses
+			? `<span class="cs-uses">${csDots(uses.max, uses.used, `${uses.used} of ${uses.max} used`)} ${escapeHtml(uses.label)}</span>`
+			: '';
+		const summary = `<span class="cs-feature-name">${escapeHtml(name)}</span>${meta ? `<span class="cs-feature-meta">${escapeHtml(meta)}</span>` : ''}${usesHtml}`;
+		return description
+			? `<details class="cs-feature"><summary>${summary}</summary><div class="cs-feature-body">${description}</div></details>`
+			: `<div class="cs-feature cs-feature-plain">${summary}</div>`;
 	}
 
 	function renderCharacterSheet(data) {
 		const container = document.getElementById('character-sheet');
 		if (!container) return;
 
-		const alignmentMap = {
-			1: 'Lawful Good',
-			2: 'Neutral Good',
-			3: 'Chaotic Good',
-			4: 'Lawful Neutral',
-			5: 'Neutral',
-			6: 'Chaotic Neutral',
-			7: 'Lawful Evil',
-			8: 'Neutral Evil',
-			9: 'Chaotic Evil'
+		const ch = buildCharacter(data);
+		const { inventory, classes } = ch;
+
+		// ---- Header ---------------------------------------------------------
+		const name = data.name || 'Unnamed Character';
+		const species = data.race?.fullName || data.race?.baseName || 'Unknown';
+		const background = data.background?.definition?.name || data.background?.customBackground?.name || 'Unknown';
+		const classLine = classes.map(cls => `${cls.definition?.name || 'Class'} ${cls.level || 0}`).join(' / ') || 'Unknown';
+		const subclasses = classes.map(cls => cls.subclassDefinition?.name).filter(Boolean).join(' / ') || '—';
+		const alignment = CS_ALIGNMENTS[data.alignmentId] || '—';
+		const identity = [
+			['Class', classLine], ['Subclass', subclasses], ['Species', species],
+			['Background', background], ['Alignment', alignment]
+		];
+		if (data.faith) identity.push(['Faith', data.faith]);
+		if (data.currentXp) identity.push(['XP', data.currentXp.toLocaleString()]);
+
+		// ---- Vitals -----------------------------------------------------------
+		const hitDice = classes.map(cls => `${cls.level}d${cls.definition?.hitDice || 8}`).join(' + ');
+		const hitDiceUsed = classes.reduce((sum, cls) => sum + (cls.hitDiceUsed || 0), 0);
+		const deathSaves = data.deathSaves || {};
+		const conditions = (Array.isArray(data.conditions) ? data.conditions : [])
+			.map(c => c.id === 4 ? `Exhaustion ${c.level || ''}`.trim() : null).filter(Boolean);
+
+		const vitalsHtml = `
+			<div class="cs-vitals">
+				<div class="cs-ac" title="${escapeHtml(ch.armorNote)}">
+					<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M32 2 L60 12 V36 C60 54 46 64 32 70 C18 64 4 54 4 36 V12 Z"/></svg>
+					<div class="cs-ac-value">${ch.armorClass}</div>
+					<div class="cs-box-label">Armor Class</div>
+					<div class="cs-box-note">${escapeHtml(ch.armorNote)}</div>
+				</div>
+				<div class="cs-box cs-hp">
+					<div class="cs-hp-grid">
+						<div><div class="cs-box-value">${ch.currentHp}</div><div class="cs-box-sub">Current</div></div>
+						<div><div class="cs-box-value">${ch.tempHp}</div><div class="cs-box-sub">Temp</div></div>
+						<div><div class="cs-box-value">${ch.maxHp}</div><div class="cs-box-sub">Max</div></div>
+					</div>
+					<div class="cs-box-label">Hit Points</div>
+				</div>
+				<div class="cs-box">
+					<div class="cs-box-value">${escapeHtml(hitDice)}</div>
+					<div class="cs-box-sub">Spent ${hitDiceUsed}</div>
+					<div class="cs-box-label">Hit Dice</div>
+				</div>
+				<div class="cs-box cs-death">
+					<div class="cs-death-row"><span class="cs-box-sub">Successes</span>${csDots(3, deathSaves.successCount || 0, `${deathSaves.successCount || 0} successes`)}</div>
+					<div class="cs-death-row"><span class="cs-box-sub">Failures</span>${csDots(3, deathSaves.failCount || 0, `${deathSaves.failCount || 0} failures`)}</div>
+					<div class="cs-box-label">Death Saves</div>
+				</div>
+			</div>
+			<div class="cs-strip">
+				${csBox('Proficiency Bonus', formatMod(ch.prof))}
+				${csBox('Initiative', formatMod(ch.initiative))}
+				${csBox('Speed', `${ch.speed} ft`, ch.speedNote)}
+				${csBox('Size', escapeHtml(ch.size))}
+				${csBox('Passive Perception', String(ch.passivePerception))}
+				${csBox('Heroic Inspiration', data.inspiration ? '★' : '☆', '', data.inspiration ? 'is-active' : '')}
+				${conditions.length ? csBox('Conditions', escapeHtml(conditions.join(', '))) : ''}
+			</div>`;
+
+		// ---- Abilities, saves and skills (grouped as on the 2024 sheet) ------
+		const profMark = (item, title) => `<span class="cs-prof${item.expertise ? ' is-expert' : item.proficient ? ' is-proficient' : ''}" title="${escapeHtml(title)}"></span>`;
+		const abilityBlock = ability => {
+			const save = ch.saves.find(s => s.id === ability.id);
+			const skills = ch.skills.filter(s => s.ability === ability.id);
+			const rows = [
+				`<li class="cs-check cs-check-save">${profMark(save, save.proficient ? 'Proficient' : 'Not proficient')}<span class="cs-check-mod">${formatMod(save.total)}</span><span>Saving Throw</span></li>`,
+				...skills.map(skill => `<li class="cs-check">${profMark(skill, skill.expertise ? 'Expertise' : skill.proficient ? 'Proficient' : 'Not proficient')}<span class="cs-check-mod">${formatMod(skill.total)}</span><span>${escapeHtml(skill.label)}</span></li>`)
+			].join('');
+			return `
+				<section class="cs-ability" aria-label="${ability.label}">
+					<header class="cs-ability-head">
+						<h4>${ability.label}</h4>
+						<div class="cs-ability-mod">${formatMod(ch.mod(ability.id))}</div>
+						<div class="cs-ability-score" title="Score">${ch.scores[ability.id]}</div>
+					</header>
+					<ul class="cs-checks">${rows}</ul>
+				</section>`;
 		};
 
-		const name = data.name || 'Unnamed Character';
-		const race = (data.race && (data.race.fullName || data.race.name)) || 'Unknown Race';
-		const background = (data.background && data.background.definition && data.background.definition.name) || 'Unknown Background';
-		const classes = Array.isArray(data.classes)
-			? data.classes.map(cls => {
-				const className = (cls.definition && cls.definition.name) || 'Class';
-				const level = cls.level || 0;
-				return `${className} ${level}`;
-			}).join(' / ')
-			: 'Unknown Class';
-		const levelTotal = Array.isArray(data.classes)
-			? data.classes.reduce((sum, cls) => sum + (cls.level || 0), 0)
-			: 0;
-		const profBonus = levelTotal ? 2 + Math.floor((levelTotal - 1) / 4) : 2;
-		const alignment = alignmentMap[data.alignmentId] || 'Unknown';
-		const faith = data.faith || 'Unknown';
-		const gender = data.gender || 'Unknown';
-		const age = data.age || 'Unknown';
-		const height = data.height || 'Unknown';
-		const weight = data.weight || 'Unknown';
+		const trainingRows = [
+			['Armor', ch.armorTraining], ['Weapons', ch.weaponProfs], ['Tools', ch.toolProfs], ['Languages', ch.languages]
+		].filter(([, list]) => list.length)
+			.map(([label, list]) => `<div class="cs-training-row"><dt>${label}</dt><dd>${escapeHtml(list.join(', '))}</dd></div>`).join('');
 
-		const baseHp = data.baseHitPoints || 0;
-		const bonusHp = data.bonusHitPoints || 0;
-		const overrideHp = data.overrideHitPoints;
-		const maxHp = overrideHp !== null && overrideHp !== undefined ? overrideHp : baseHp + bonusHp;
-		const removedHp = data.removedHitPoints || 0;
-		const tempHp = data.temporaryHitPoints || 0;
-		const currentHp = Math.max(0, maxHp - removedHp);
+		// ---- Weapons & damage cantrips -----------------------------------------
+		const weaponRows = inventory
+			.filter(item => item.definition?.filterType === 'Weapon')
+			.sort((a, b) => Number(b.equipped) - Number(a.equipped))
+			.map(item => {
+				const def = item.definition;
+				const props = (def.properties || []).map(p => p.name);
+				const ranged = def.attackType === 2;
+				const finesse = props.includes('Finesse');
+				const abilityId = ranged ? 2 : finesse ? (ch.mod(2) > ch.mod(1) ? 2 : 1) : 1;
+				const proficient = (def.categoryId === 1 && ch.weaponProfs.includes('Simple Weapons'))
+					|| (def.categoryId === 2 && ch.weaponProfs.includes('Martial Weapons'))
+					|| ch.weaponProfs.includes(def.type);
+				const magic = (def.grantedModifiers || []).filter(m => m.type === 'bonus' && m.subType === 'magic').reduce((s, m) => s + (m.value || 0), 0);
+				const abilityModValue = ch.mod(abilityId);
+				const attack = abilityModValue + (proficient ? ch.prof : 0) + magic;
+				const dmgBonus = abilityModValue + magic;
+				const dice = def.damage?.diceString || (def.fixedDamage ? String(def.fixedDamage) : '1');
+				const damage = `${dice}${dmgBonus ? ` ${dmgBonus > 0 ? '+' : '−'} ${Math.abs(dmgBonus)}` : ''} ${def.damageType || ''}`.trim();
+				const extras = (def.grantedModifiers || [])
+					.filter(m => m.type === 'damage' && m.dice?.diceString && (!m.requiresAttunement || item.isAttuned))
+					.map(m => `+${m.dice.diceString} ${m.friendlySubtypeName}${m.restriction ? ` ${m.restriction.replace(/^Against/i, 'vs')}` : ''}`);
+				const range = ranged || def.range > 5 ? `${def.range}/${def.longRange} ft` : '';
+				const notes = [...props, range, ...extras, item.equipped ? '' : 'Not equipped'].filter(Boolean).join(' · ');
+				return `<tr${item.equipped ? '' : ' class="is-muted"'}><th scope="row">${escapeHtml(def.name)}</th><td>${formatMod(attack)}</td><td>${escapeHtml(damage)}</td><td>${escapeHtml(notes)}</td></tr>`;
+			});
 
-		const dexScore = getAbilityScore(data, 2);
-		const dexMod = abilityMod(dexScore);
-		const equippedArmor = Array.isArray(data.inventory)
-			? data.inventory.filter(item => item.equipped && item.definition && item.definition.armorClass !== null && item.definition.armorClass !== undefined)
-			: [];
-		const baseArmorClass = equippedArmor.reduce((sum, item) => sum + (item.definition.armorClass || 0), 0);
-		const armorClassModifier = (() => {
-			const modifiers = data.modifiers || {};
-			const list = [];
-			if (Array.isArray(modifiers)) {
-				list.push(...modifiers);
-			} else if (modifiers && typeof modifiers === 'object') {
-				Object.values(modifiers).forEach(value => {
-					if (Array.isArray(value)) list.push(...value);
-				});
+		// Cantrips that deal damage, scaled by character level.
+		const allSpells = [];
+		const pushSpells = (list, source) => (Array.isArray(list) ? list : []).forEach(spell => {
+			if (spell?.definition) allSpells.push({ spell, source });
+		});
+		(data.classSpells || []).forEach(group => pushSpells(group.spells, 'class'));
+		Object.entries(data.spells || {}).forEach(([source, list]) => pushSpells(list, source));
+
+		const cantripBonus = ch.modifiers.filter(m => m.type === 'bonus' && /-cantrip-damage$/.test(m.subType))
+			.reduce((sum, m) => sum + (m.statId ? ch.mod(m.statId) : (m.value || 0)), 0);
+		const cantripRows = allSpells
+			.filter(({ spell }) => spell.definition.level === 0)
+			.map(({ spell }) => {
+				const def = spell.definition;
+				const damageMod = (def.modifiers || []).find(m => m.type === 'damage' && m.die?.diceString);
+				if (!damageMod) return null;
+				const scaled = (damageMod.atHigherLevels?.higherLevelDefinitions || [])
+					.filter(h => h.level <= ch.level && h.dice?.diceString)
+					.sort((a, b) => b.level - a.level)[0];
+				const dice = scaled ? scaled.dice.diceString : damageMod.die.diceString;
+				const hit = def.requiresSavingThrow && def.saveDcAbilityId
+					? `${CS_ABILITIES.find(a => a.id === def.saveDcAbilityId)?.short} ${ch.spellcasting?.saveDc ?? ''}`
+					: def.requiresAttackRoll ? formatMod(ch.spellcasting?.attack ?? 0) : '—';
+				const bonus = cantripBonus ? ` + ${cantripBonus}` : '';
+				return `<tr><th scope="row"><button type="button" class="cs-link spell-tag" data-spell-name="${escapeHtml(def.name)}">${escapeHtml(def.name)}</button></th><td>${escapeHtml(hit)}</td><td>${escapeHtml(`${dice}${bonus} ${damageMod.friendlySubtypeName}`)}</td><td>${escapeHtml(csRange(spell.range || def.range))}${damageMod.restriction ? ` · ${escapeHtml(damageMod.restriction)}` : ''}</td></tr>`;
+			}).filter(Boolean);
+
+		const attacksHtml = weaponRows.length || cantripRows.length
+			? `<div class="dnd-table-wrap"><table class="cs-table">
+				<thead><tr><th scope="col">Name</th><th scope="col">Atk Bonus / DC</th><th scope="col">Damage &amp; Type</th><th scope="col">Notes</th></tr></thead>
+				<tbody>${weaponRows.join('')}${cantripRows.join('')}</tbody>
+			</table></div>`
+			: '<p class="cs-empty">No weapons or damaging cantrips.</p>';
+
+		// ---- Class features, species traits, feats -----------------------------
+		const limitedUses = new Map();
+		Object.values(data.actions || {}).forEach(list => (Array.isArray(list) ? list : []).forEach(action => {
+			const lu = action.limitedUse;
+			if (lu?.maxUses && !limitedUses.has(action.componentId)) {
+				limitedUses.set(action.componentId, { max: lu.maxUses, used: lu.numberUsed || 0, label: CS_RESET[lu.resetType] ? `per ${CS_RESET[lu.resetType]}` : '' });
 			}
-			return list.reduce((sum, mod) => {
-				if (mod && mod.friendlySubtypeName === 'Armor Class' && typeof mod.value === 'number') {
-					return sum + mod.value;
-				}
-				return sum;
-			}, 0);
-		})();
-		const armorClass = baseArmorClass
-			? baseArmorClass + armorClassModifier
-			: 10 + dexMod + armorClassModifier;
-		const initiative = formatMod(dexMod);
-		const speedValue = data.race?.weightSpeeds?.normal?.walk || data.race?.weightSpeeds?.normal || null;
+		}));
+		const chosenOptions = new Map((data.options?.class || []).map(o => [o.componentId, o.definition?.name]));
 
-		const abilities = [
-			{ id: 1, short: 'STR', label: 'Strength' },
-			{ id: 2, short: 'DEX', label: 'Dexterity' },
-			{ id: 3, short: 'CON', label: 'Constitution' },
-			{ id: 4, short: 'INT', label: 'Intelligence' },
-			{ id: 5, short: 'WIS', label: 'Wisdom' },
-			{ id: 6, short: 'CHA', label: 'Charisma' }
-		];
-
-		const abilityHtml = abilities.map(ability => {
-			const score = getAbilityScore(data, ability.id);
-			const mod = abilityMod(score);
-			return `
-				<div class="ability-card">
-					<div class="ability-name">${ability.short}</div>
-					<div class="ability-score">${score}</div>
-					<div class="ability-mod">${formatMod(mod)}</div>
-				</div>
-			`;
+		const featureSections = classes.map(cls => {
+			const seen = new Set();
+			const features = (cls.classFeatures || [])
+				.map(f => f.definition)
+				.filter(def => def && !def.hideInSheet && (def.requiredLevel || 0) <= cls.level)
+				.filter(def => !/^(\d+: )?Ability Score Improvement$|^Core .* Traits$|Subclass$/.test(def.name))
+				.filter(def => !seen.has(def.name) && seen.add(def.name))
+				.sort((a, b) => (a.requiredLevel - b.requiredLevel) || ((a.displayOrder || 0) - (b.displayOrder || 0)))
+				.map(def => csFeatureHtml({
+					name: chosenOptions.has(def.id) ? `${def.name}: ${chosenOptions.get(def.id)}` : def.name,
+					meta: `Level ${def.requiredLevel}${def.isSubClassFeature ? ` · ${cls.subclassDefinition?.name || 'Subclass'}` : ''}`,
+					uses: limitedUses.get(def.id) || null,
+					description: csSafeHtml(csTemplate(def.description || def.snippet, ch, cls.level))
+				}));
+			return `<section class="cs-panel">
+				<h3>${escapeHtml(cls.definition?.name || 'Class')} Features</h3>
+				<div class="cs-features">${features.join('') || '<p class="cs-empty">None.</p>'}</div>
+			</section>`;
 		}).join('');
 
-		const currencies = data.currencies || {};
-		const currencyList = [
-			{ label: 'PP', value: currencies.pp || 0 },
-			{ label: 'GP', value: currencies.gp || 0 },
-			{ label: 'EP', value: currencies.ep || 0 },
-			{ label: 'SP', value: currencies.sp || 0 },
-			{ label: 'CP', value: currencies.cp || 0 }
-		];
+		// Size, speed and so on are shown above; keep the traits that do things.
+		const speciesTraits = (data.race?.racialTraits || [])
+			.map(t => t.definition)
+			.filter(def => def && !def.hideInSheet && !/^(Creature Type|Size|Speed|Ability Score Increases|Languages)$/.test(def.name))
+			.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+			.map(def => csFeatureHtml({ name: def.name, uses: limitedUses.get(def.id) || null, description: csSafeHtml(csTemplate(def.description || def.snippet, ch, ch.level)) }))
+			.join('');
 
-		const currencyHtml = currencyList.map(item => `
-			<li class="character-list-item">
-				<span>${escapeHtml(item.label)}</span>
-				<strong>${escapeHtml(item.value)}</strong>
-			</li>
-		`).join('');
-
-		const equipment = Array.isArray(data.inventory) ? data.inventory : [];
-		const equipmentHtml = equipment.length
-			? equipment.map(item => {
-				const def = item.definition || {};
-				const nameText = def.name || 'Unknown Item';
-				const typeText = def.type || def.filterType || 'Item';
-				const qtyText = item.quantity || 1;
-				const equippedBadge = item.equipped
-					? '<span class="equipment-badge" title="Equipped">E</span>'
-					: '';
-				return `
-					<li class="character-list-item equipment-item">
-						<div class="equipment-main">
-							<span class="equipment-name">${escapeHtml(nameText)}</span>
-							<span class="equipment-type">${escapeHtml(typeText)}</span>
-						</div>
-						<div class="equipment-meta">
-							<span class="equipment-qty">x${qtyText}</span>
-							${equippedBadge}
-						</div>
-					</li>
-				`;
-			}).join('')
-			: '<li class="character-list-item"><span>No equipment listed</span><strong>N/A</strong></li>';
-
-		const spellsByLevel = {};
-		const classSpells = Array.isArray(data.classSpells) ? data.classSpells : [];
-		classSpells.forEach(group => {
-			const spells = Array.isArray(group.spells) ? group.spells : [];
-			spells.forEach(spell => {
-				const def = spell.definition || {};
-				const level = def.level !== undefined ? def.level : 0;
-				const nameText = def.name || 'Unknown Spell';
-				if (!spellsByLevel[level]) spellsByLevel[level] = [];
-				spellsByLevel[level].push({
-					name: nameText,
-					prepared: !!spell.prepared
+		const featOptions = new Map((data.options?.feat || []).map(o => [o.componentId, o.definition?.name]));
+		const feats = (data.feats || [])
+			.map(f => f.definition)
+			.filter(def => def && !(def.categories || []).some(c => c.tagName === '__INITIAL_ASI'))
+			.map(def => {
+				const category = (def.categories || []).map(c => c.tagName).find(tag => !tag.startsWith('__'));
+				const choice = featOptions.get(def.id);
+				return csFeatureHtml({
+					name: def.name,
+					meta: [category ? `${category} feat` : '', choice ? choice : ''].filter(Boolean).join(' · '),
+					uses: limitedUses.get(def.id) || null,
+					description: csSafeHtml(csTemplate(def.description || def.snippet, ch, ch.level))
 				});
+			}).join('');
+
+		// ---- Spellcasting ---------------------------------------------------------
+		const sc = ch.spellcasting;
+		const featNames = new Map((data.feats || []).map(f => [f.definition?.id, f.definition?.name]));
+		const itemNames = new Map(inventory.map(item => [item.definition?.id, item.definition?.name]));
+		const seenSpells = new Set();
+		const spellRows = allSpells
+			.filter(({ spell, source }) => source !== 'class' || spell.definition.level === 0 || spell.prepared || spell.alwaysPrepared)
+			.filter(({ spell, source }) => {
+				const key = `${spell.definition.name}|${source}`;
+				return !seenSpells.has(key) && seenSpells.add(key);
+			})
+			.sort((a, b) => (a.spell.definition.level - b.spell.definition.level) || a.spell.definition.name.localeCompare(b.spell.definition.name))
+			.map(({ spell, source }) => {
+				const def = spell.definition;
+				const flags = [
+					def.concentration ? '<abbr class="cs-flag" title="Concentration">C</abbr>' : '',
+					def.ritual ? '<abbr class="cs-flag" title="Ritual">R</abbr>' : '',
+					(def.components || []).includes(3) && /\bgp\b|worth|consume/i.test(def.componentsDescription || '')
+						? `<abbr class="cs-flag" title="${escapeHtml(def.componentsDescription)}">M</abbr>` : ''
+				].join('');
+				const notes = [];
+				if (spell.alwaysPrepared) notes.push('Always prepared');
+				if (source === 'feat') notes.push(featNames.get(spell.componentId) || 'Feat');
+				if (source === 'item') notes.push(itemNames.get(spell.componentId) || 'Item');
+				if (source === 'race') notes.push('Species');
+				if (spell.limitedUse?.maxUses) notes.push(`${spell.limitedUse.maxUses}/${CS_RESET[spell.limitedUse.resetType] || 'use'}`);
+				if (def.requiresSavingThrow && def.saveDcAbilityId) notes.push(`${CS_ABILITIES.find(a => a.id === def.saveDcAbilityId)?.short} save`);
+				if (def.requiresAttackRoll) notes.push('Spell attack');
+				return `<tr>
+					<td class="cs-num">${def.level === 0 ? 'C' : def.level}</td>
+					<th scope="row"><button type="button" class="cs-link spell-tag" data-spell-name="${escapeHtml(def.name)}">${escapeHtml(def.name)}</button></th>
+					<td>${escapeHtml(csCastingTime(spell.activation || def.activation))}</td>
+					<td>${escapeHtml(csRange(spell.range || def.range))}</td>
+					<td class="cs-flags">${flags}</td>
+					<td>${escapeHtml(notes.join(' · '))}</td>
+				</tr>`;
 			});
+
+		const spellcastingHtml = sc || spellRows.length ? `
+			<section class="cs-panel cs-spellcasting">
+				<h3>Spellcasting</h3>
+				${sc ? `<div class="cs-strip cs-spell-stats">
+					${csBox('Spellcasting Ability', sc.ability.short)}
+					${csBox('Spellcasting Modifier', formatMod(sc.modifier))}
+					${csBox('Spell Save DC', String(sc.saveDc))}
+					${csBox('Spell Attack Bonus', formatMod(sc.attack))}
+				</div>` : ''}
+				${ch.slots.length ? `<div class="cs-slots" aria-label="Spell slots">
+					${ch.slots.map(s => `<div class="cs-slot"><span class="cs-slot-level">Level ${s.level}</span>${csDots(s.total, s.used, `${s.total - s.used} of ${s.total} slots left`)}<span class="cs-slot-count">${s.total - s.used}/${s.total}</span></div>`).join('')}
+				</div>` : ''}
+				<h4 class="cs-subhead">Cantrips &amp; Prepared Spells</h4>
+				<div class="dnd-table-wrap"><table class="cs-table cs-spell-table">
+					<thead><tr><th scope="col">Lvl</th><th scope="col">Name</th><th scope="col">Casting Time</th><th scope="col">Range</th><th scope="col"><abbr title="Concentration, Ritual, Required Material">C/R/M</abbr></th><th scope="col">Notes</th></tr></thead>
+					<tbody>${spellRows.join('')}</tbody>
+				</table></div>
+			</section>` : '';
+
+		// ---- Equipment, attunement, coins -----------------------------------------
+		const containerNames = new Map(inventory.filter(i => i.definition?.isContainer).map(i => [i.id, i.definition.name]));
+		const groups = new Map();
+		inventory.forEach(item => {
+			const group = containerNames.get(item.containerEntityId) || 'Carried';
+			if (!groups.has(group)) groups.set(group, []);
+			groups.get(group).push(item);
 		});
+		const totalWeight = inventory.reduce((sum, item) => sum + (item.definition?.weight || 0) * (item.quantity || 1) / (item.definition?.bundleSize || 1), 0);
+		const equipmentHtml = [...groups.entries()].map(([group, items]) => `
+			<tbody>
+				<tr class="cs-group"><th scope="rowgroup" colspan="3">${escapeHtml(group)}</th></tr>
+				${items.map(item => {
+					const def = item.definition || {};
+					const badges = [
+						item.equipped ? '<abbr class="cs-flag" title="Equipped">E</abbr>' : '',
+						item.isAttuned ? '<abbr class="cs-flag" title="Attuned">A</abbr>' : ''
+					].join('');
+					const weight = def.weight ? `${+(def.weight * (item.quantity || 1) / (def.bundleSize || 1)).toFixed(2)} lb` : '—';
+					return `<tr><th scope="row">${escapeHtml(def.name || 'Item')} ${badges}${def.magic && def.rarity ? `<span class="cs-item-meta">${escapeHtml(def.rarity)}</span>` : ''}</th><td class="cs-num">${item.quantity || 1}</td><td class="cs-num">${weight}</td></tr>`;
+				}).join('')}
+			</tbody>`).join('');
 
-		const spellLevels = Object.keys(spellsByLevel)
-			.map(level => parseInt(level, 10))
-			.sort((a, b) => a - b);
+		const attuned = inventory.filter(item => item.isAttuned).map(item => item.definition?.name);
+		const attunementHtml = Array.from({ length: 3 }, (_, i) =>
+			`<li class="${attuned[i] ? '' : 'is-empty'}">${escapeHtml(attuned[i] || 'Empty slot')}</li>`).join('');
 
-		const spellsHtml = spellLevels.length
-			? `<div class="spells-grid">${spellLevels.map(level => {
-				const label = level === 0 ? 'Cantrips' : `Level ${level}`;
-				const preparedCount = spellsByLevel[level].filter(spell => spell.prepared).length;
-				const totalCount = spellsByLevel[level].length;
-				const countLabel = `${totalCount} spell${totalCount === 1 ? '' : 's'}`;
-				const preparedLabel = preparedCount ? `${preparedCount} prepared` : '';
-				const tags = spellsByLevel[level]
-					.sort((a, b) => a.name.localeCompare(b.name))
-					.map(spell => {
-						const preparedClass = spell.prepared ? ' is-prepared' : '';
-						return `<button type="button" class="spell-tag${preparedClass}" data-spell-name="${escapeHtml(spell.name)}">${escapeHtml(spell.name)}</button>`;
-					})
-					.join('');
-				return `
-					<div class="spell-level">
-						<div class="spell-level-header">
-							<h4>${label}</h4>
-							<div class="spell-level-meta">
-								<span>${countLabel}</span>
-								${preparedLabel ? `<span>${preparedLabel}</span>` : ''}
-							</div>
-						</div>
-						<div class="spell-tags">${tags}</div>
-					</div>
-				`;
-			}).join('')}</div>`
-			: '<div class="empty-state">No spells listed</div>';
+		const currencies = data.currencies || {};
+		const coinsHtml = ['cp', 'sp', 'ep', 'gp', 'pp'].map(coin =>
+			`<div class="cs-coin"><span class="cs-coin-value">${escapeHtml((currencies[coin] || 0).toLocaleString())}</span><span class="cs-box-label">${coin.toUpperCase()}</span></div>`).join('');
 
+		// ---- Appearance, personality, backstory (shown only if filled in) -------
+		const appearance = [['Gender', data.gender], ['Age', data.age], ['Height', data.height], ['Weight', data.weight], ['Hair', data.hair], ['Eyes', data.eyes], ['Skin', data.skin]]
+			.filter(([, v]) => v);
 		const traits = data.traits || {};
-		const traitEntries = [
-			{ label: 'Personality', value: formatTrait(traits.personalityTraits) },
-			{ label: 'Ideals', value: formatTrait(traits.ideals) },
-			{ label: 'Bonds', value: formatTrait(traits.bonds) },
-			{ label: 'Flaws', value: formatTrait(traits.flaws) },
-			{ label: 'Appearance', value: formatTrait(traits.appearance) }
-		].filter(item => item.value);
-
-		const traitsHtml = traitEntries.length
-			? traitEntries.map(entry => `
-				<li class="character-list-item">
-					<span>${escapeHtml(entry.label)}</span>
-					<strong>${escapeHtml(entry.value)}</strong>
-				</li>
-			`).join('')
-			: '<li class="character-list-item"><span>No personality traits listed</span><strong>N/A</strong></li>';
-
-		const feats = Array.isArray(data.feats) ? data.feats : [];
-		const featsHtml = feats.length
-			? feats.map(feat => {
-				const def = feat.definition || {};
-				const name = def.name || 'Feat';
-				const snippet = stripHtml(def.snippet || def.description || '');
-				return `
-					<li class="character-list-item is-block">
-						<strong>${escapeHtml(name)}</strong>
-						${snippet ? `<span class="character-list-subtext">${escapeHtml(snippet)}</span>` : ''}
-					</li>
-				`;
-			}).join('')
-			: '<li class="character-list-item"><span>No feats listed</span><strong>N/A</strong></li>';
-
-		const racialTraits = data.race?.racialTraits || [];
-		const racialTraitsHtml = racialTraits.length
-			? racialTraits.map(trait => {
-				const def = trait.definition || {};
-				const name = def.name || 'Trait';
-				const snippet = stripHtml(def.snippet || def.description || '');
-				return `
-					<li class="character-list-item is-block">
-						<strong>${escapeHtml(name)}</strong>
-						${snippet ? `<span class="character-list-subtext">${escapeHtml(snippet)}</span>` : ''}
-					</li>
-				`;
-			}).join('')
-			: '<li class="character-list-item"><span>No racial traits listed</span><strong>N/A</strong></li>';
+		const notes = data.notes || {};
+		const story = [
+			['Appearance', traits.appearance], ['Personality Traits', traits.personalityTraits], ['Ideals', traits.ideals],
+			['Bonds', traits.bonds], ['Flaws', traits.flaws], ['Backstory', notes.backstory], ['Allies', notes.allies],
+			['Organizations', notes.organizations], ['Enemies', notes.enemies], ['Other Notes', notes.otherNotes]
+		].filter(([, v]) => v && String(v).trim());
+		const storyHtml = appearance.length || story.length ? `
+			<section class="cs-panel">
+				<h3>Appearance &amp; Backstory</h3>
+				${appearance.length ? `<dl class="cs-identity cs-appearance">${appearance.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : ''}
+				${story.map(([k, v]) => `<h4 class="cs-subhead">${k}</h4><p class="cs-story">${escapeHtml(v)}</p>`).join('')}
+			</section>` : '';
 
 		container.innerHTML = `
-			<div class="character-header">
-				<div>
-					<div class="character-name">${escapeHtml(name)}</div>
-					<div class="character-meta">
-						<span>${escapeHtml(race)}</span>
-						<span>${escapeHtml(classes)}</span>
-						<span>${escapeHtml(background)}</span>
-						<span>${escapeHtml(alignment)}</span>
+			<article class="cs" aria-label="Character sheet">
+				<header class="cs-header">
+					<div class="cs-title">
+						<h3 class="cs-name">${escapeHtml(name)}</h3>
+						<div class="cs-level">Level ${ch.level}</div>
 					</div>
-				</div>
-				<div class="character-badges">
-					<span class="character-badge">Level ${levelTotal}</span>
-					<span class="character-badge">Proficiency +${profBonus}</span>
-				</div>
-			</div>
+					<dl class="cs-identity">${identity.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>
+				</header>
 
-			<div class="character-columns">
-				<div class="character-panel">
-					<div class="summary-grid">
-						<div class="summary-card">
-							<div class="summary-label">Max HP</div>
-							<div class="summary-value">${maxHp}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Current HP</div>
-							<div class="summary-value">${currentHp}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Temp HP</div>
-							<div class="summary-value">${tempHp}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Armor Class</div>
-							<div class="summary-value">${armorClass}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Initiative</div>
-							<div class="summary-value">${initiative}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Speed</div>
-							<div class="summary-value">${speedValue ? `${speedValue} ft` : 'Unknown'}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Faith</div>
-							<div class="summary-value">${escapeHtml(faith)}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Gender</div>
-							<div class="summary-value">${escapeHtml(gender)}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Age</div>
-							<div class="summary-value">${escapeHtml(age)}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Height</div>
-							<div class="summary-value">${escapeHtml(height)}</div>
-						</div>
-						<div class="summary-card">
-							<div class="summary-label">Weight</div>
-							<div class="summary-value">${escapeHtml(weight)}</div>
-						</div>
+				${vitalsHtml}
+
+				<div class="cs-body">
+					<div class="cs-col-abilities">
+						<div class="cs-abilities"><div class="cs-ability-stack">${CS_ABILITIES.slice(0, 3).map(abilityBlock).join('')}</div><div class="cs-ability-stack">${CS_ABILITIES.slice(3).map(abilityBlock).join('')}</div></div>
+						${trainingRows ? `<section class="cs-panel"><h3>Equipment Training &amp; Proficiencies</h3><dl class="cs-training">${trainingRows}</dl></section>` : ''}
 					</div>
-
-					<div class="character-section">
-						<h3>Ability Scores</h3>
-						<div class="abilities-grid">
-							${abilityHtml}
+					<div class="cs-col-main">
+						<section class="cs-panel">
+							<h3>Weapons &amp; Damage Cantrips</h3>
+							${attacksHtml}
+						</section>
+						${featureSections}
+						<div class="cs-pair">
+							<section class="cs-panel"><h3>Species Traits</h3><div class="cs-features">${speciesTraits || '<p class="cs-empty">None.</p>'}</div></section>
+							<section class="cs-panel"><h3>Feats</h3><div class="cs-features">${feats || '<p class="cs-empty">None.</p>'}</div></section>
 						</div>
-					</div>
-
-					<div class="character-section">
-						<h3>Personality</h3>
-						<ul class="character-list">
-							${traitsHtml}
-						</ul>
 					</div>
 				</div>
 
-				<div class="character-panel">
-					<div class="character-section">
-						<h3>Currencies</h3>
-						<ul class="character-list">
-							${currencyHtml}
-						</ul>
+				<div class="cs-body cs-page-two">
+					<div class="cs-col-main">
+						${spellcastingHtml}
+						${storyHtml}
 					</div>
-
-					<div class="character-section">
-						<h3>Equipment</h3>
-						<ul class="character-list">
-							${equipmentHtml}
-						</ul>
-					</div>
-
-					<div class="character-section">
-						<h3>Feats</h3>
-						<ul class="character-list">
-							${featsHtml}
-						</ul>
-					</div>
-
-					<div class="character-section">
-						<h3>Racial Traits</h3>
-						<ul class="character-list">
-							${racialTraitsHtml}
-						</ul>
+					<div class="cs-col-side">
+						<section class="cs-panel">
+							<h3>Magic Item Attunement</h3>
+							<ol class="cs-attunement">${attunementHtml}</ol>
+						</section>
+						<section class="cs-panel">
+							<h3>Coins</h3>
+							<div class="cs-coins">${coinsHtml}</div>
+						</section>
+						<section class="cs-panel">
+							<h3>Equipment</h3>
+							<div class="dnd-table-wrap"><table class="cs-table cs-equipment">
+								<thead><tr><th scope="col">Item</th><th scope="col" class="cs-num">Qty</th><th scope="col" class="cs-num">Weight</th></tr></thead>
+								${equipmentHtml}
+								<tfoot><tr><th scope="row">Total carried</th><td></td><td class="cs-num">${+totalWeight.toFixed(1)} lb</td></tr>
+								<tr><th scope="row">Carrying capacity</th><td></td><td class="cs-num">${ch.scores[1] * 15} lb</td></tr></tfoot>
+							</table></div>
+						</section>
 					</div>
 				</div>
-			</div>
-
-			<div class="character-section">
-				<h3>Spells</h3>
-				${spellsHtml}
-			</div>
+			</article>
 		`;
 	}
 

@@ -1801,289 +1801,9 @@ html.theme-light {
 		color: var(--muted-fg);
 	}
 
-	/* Character Sheet */
-	.character-sheet {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-
-	.character-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 12px;
-		border-bottom: 2px solid var(--border);
-		padding-bottom: 10px;
-	}
-
-	.character-name {
-		font-size: 1.5rem;
-		font-weight: 700;
-	}
-
-	.character-meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 12px;
-		color: var(--muted-fg);
-		font-size: 0.85rem;
-	}
-
-	.character-badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-
-	.character-badge {
-		background: var(--hover);
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		padding: 5px 9px;
-		font-size: 0.75rem;
-		font-weight: 600;
-	}
-
-	.character-columns {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-		gap: 12px;
-	}
-
-	.character-panel {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		background: var(--bg);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 14px;
-	}
-
-	.summary-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-		gap: 10px;
-	}
-
-	.summary-card {
-		background: var(--hover);
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		padding: 8px;
-		text-align: center;
-	}
-
-	.summary-label {
-		font-size: 0.75rem;
-		color: var(--muted-fg);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.summary-value {
-		font-size: 1.05rem;
-		font-weight: 700;
-		margin-top: 4px;
-	}
-
-	.abilities-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 10px;
-	}
-
-	.ability-card {
-		background: var(--hover);
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		padding: 8px;
-		text-align: center;
-	}
-
-	.ability-name {
-		font-size: 0.75rem;
-		color: var(--muted-fg);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.ability-score {
-		font-size: 1.1rem;
-		font-weight: 700;
-		margin-top: 4px;
-	}
-
-	.ability-mod {
-		font-size: 0.9rem;
-		color: var(--muted-fg);
-	}
-
-	.character-section {
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 12px;
-		background: var(--bg);
-	}
-
-	.character-section h3 {
-		margin: 0 0 10px;
-		font-size: 0.95rem;
-		color: var(--link);
-	}
-
-	.character-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-
-	.character-list-item {
-		display: flex;
-		justify-content: space-between;
-		gap: 12px;
-		border-bottom: 1px dashed var(--border);
-		padding-bottom: 4px;
-	}
-
-	.character-list-item:last-child {
-		border-bottom: none;
-		padding-bottom: 0;
-	}
-
-	.character-list-item.is-block {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 4px;
-	}
-
-	.character-list-subtext {
-		font-size: 0.8rem;
-		color: var(--muted-fg);
-	}
-
+	/* Character Sheet: see the "Character sheet (2024 layout)" block below */
 	.equipment-item {
 		align-items: center;
-	}
-
-	.equipment-main {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.equipment-name {
-		font-weight: 600;
-	}
-
-	.equipment-type {
-		font-size: 0.75rem;
-		color: var(--muted-fg);
-	}
-
-	.equipment-meta {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 0.85rem;
-	}
-
-	.equipment-qty {
-		font-weight: 600;
-	}
-
-	.equipment-badge {
-		border: 1px solid var(--link);
-		color: var(--link);
-		border-radius: 6px;
-		padding: 1px 6px;
-		font-size: 0.7rem;
-		font-weight: 700;
-	}
-
-	.spell-level {
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 10px;
-		background: var(--hover);
-	}
-
-	.spells-grid {
-		display: grid;
-		gap: 10px;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	}
-
-	.spell-level-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		margin-bottom: 8px;
-	}
-
-	.spell-level h4 {
-		margin: 0;
-		font-size: 0.9rem;
-		color: var(--fg);
-	}
-
-	.spell-level-meta {
-		display: flex;
-		gap: 8px;
-		font-size: 0.75rem;
-		color: var(--muted-fg);
-	}
-
-	.spell-tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
-
-	.spell-tag {
-		background: var(--bg);
-		background-color: var(--bg);
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		padding: 3px 7px;
-		font-size: 0.75rem;
-		color: var(--fg);
-		cursor: pointer;
-		line-height: 1.2;
-		appearance: none;
-		-webkit-appearance: none;
-		-webkit-text-fill-color: var(--fg);
-	}
-
-	.spell-tag:active,
-	.spell-tag:visited {
-		color: var(--fg);
-		background-color: var(--bg);
-	}
-
-	.spell-tag:not(.is-prepared):hover {
-		border-color: var(--link);
-		color: var(--link);
-	}
-
-	.spell-tag:focus-visible {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
-
-	.spell-tag.is-prepared {
-		border-color: var(--link);
-		background: var(--link);
-		color: var(--bg);
-		-webkit-text-fill-color: var(--bg);
-		font-weight: 600;
 	}
 
 	.character-loading,
@@ -2091,6 +1811,658 @@ html.theme-light {
 		padding: 20px;
 		text-align: center;
 		color: var(--muted-fg);
+	}
+
+	/* Character sheet (2024 layout) */
+	.cs {
+		--cs-panel: color-mix(in srgb, var(--hover) 55%, var(--bg));
+		--cs-accent: var(--link);
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		max-width: 1400px;
+		margin: 0 auto;
+	}
+
+	.cs h3,
+	.cs h4 {
+		margin: 0;
+	}
+
+	.cs-header {
+		display: grid;
+		grid-template-columns: minmax(220px, 1fr) 2fr;
+		gap: 12px 24px;
+		align-items: end;
+		padding-bottom: 12px;
+		border-bottom: 2px solid var(--border);
+	}
+
+	.cs-title {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.cs-name {
+		font-size: 1.6rem;
+		line-height: 1.2;
+	}
+
+	.cs-level {
+		font-size: 0.85rem;
+		font-weight: 700;
+		color: var(--cs-accent);
+		border: 1px solid var(--cs-accent);
+		border-radius: 999px;
+		padding: 2px 10px;
+	}
+
+	.cs-identity {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+		gap: 8px 16px;
+		margin: 0;
+	}
+
+	/* Value on the line, label underneath, as on the printed sheet */
+	.cs-identity div {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cs-identity dd {
+		border-bottom: 1px solid var(--border);
+		padding-bottom: 2px;
+	}
+
+	.cs-identity dd {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.cs-identity dt,
+	.cs-box-label,
+	.cs-box-sub,
+	.cs-training dt,
+	.cs-slot-level {
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted-fg);
+	}
+
+	.cs-identity dt {
+		order: 2;
+	}
+
+	/* Vitals: AC shield, HP, hit dice, death saves */
+	.cs-vitals {
+		display: grid;
+		grid-template-columns: 110px minmax(220px, 2fr) minmax(120px, 1fr) minmax(160px, 1fr);
+		gap: 10px;
+	}
+
+	.cs-strip {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 10px;
+	}
+
+	.cs-box,
+	.cs-panel,
+	.cs-ability {
+		background: var(--cs-panel);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+	}
+
+	.cs-box {
+		padding: 10px 8px 8px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		text-align: center;
+	}
+
+	.cs-box-value {
+		font-size: 1.4rem;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+
+	.cs-box-note {
+		font-size: 0.72rem;
+		color: var(--muted-fg);
+	}
+
+	.cs-box.is-active .cs-box-value {
+		color: var(--focus);
+	}
+
+	.cs-ac {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-start;
+		padding-top: 6px;
+		text-align: center;
+	}
+
+	.cs-ac svg {
+		width: 64px;
+		height: 72px;
+	}
+
+	.cs-ac path {
+		fill: var(--cs-panel);
+		stroke: var(--cs-accent);
+		stroke-width: 2.5;
+	}
+
+	.cs-ac-value {
+		position: absolute;
+		top: 26px;
+		left: 0;
+		right: 0;
+		font-size: 1.6rem;
+		font-weight: 800;
+	}
+
+	.cs-hp-grid {
+		display: grid;
+		grid-template-columns: 2fr 1fr 1fr;
+		width: 100%;
+	}
+
+	.cs-hp-grid > div + div {
+		border-left: 1px solid var(--border);
+	}
+
+	.cs-hp-grid > div:first-child .cs-box-value {
+		font-size: 2rem;
+	}
+
+	.cs-death {
+		gap: 6px;
+	}
+
+	.cs-death-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		width: 100%;
+		max-width: 170px;
+	}
+
+	.cs-dots {
+		display: inline-flex;
+		gap: 4px;
+		vertical-align: middle;
+	}
+
+	.cs-dot {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		border: 2px solid var(--muted-fg);
+	}
+
+	.cs-dot.is-filled {
+		background: var(--muted-fg);
+	}
+
+	/* Body: abilities column + main column */
+	.cs-body {
+		display: grid;
+		grid-template-columns: minmax(380px, 1fr) minmax(0, 2fr);
+		gap: 12px;
+		align-items: start;
+	}
+
+	.cs-page-two {
+		grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+		padding-top: 12px;
+		border-top: 2px solid var(--border);
+	}
+
+	.cs-col-abilities,
+	.cs-col-main,
+	.cs-col-side {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	/* Two stacks, as on the printed sheet: STR/DEX/CON and INT/WIS/CHA */
+	.cs-abilities {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 10px;
+		align-items: start;
+	}
+
+	.cs-ability-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.cs-ability {
+		padding: 10px;
+	}
+
+	.cs-ability-head {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		grid-template-areas: "name name" "mod score";
+		align-items: end;
+		gap: 2px 8px;
+		padding-bottom: 6px;
+		margin-bottom: 6px;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.cs-ability-head h4 {
+		grid-area: name;
+		font-size: 0.72rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--cs-accent);
+	}
+
+	.cs-ability-mod {
+		grid-area: mod;
+		font-size: 1.8rem;
+		font-weight: 800;
+		line-height: 1;
+	}
+
+	.cs-ability-score {
+		grid-area: score;
+		min-width: 2.4em;
+		padding: 2px 6px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		text-align: center;
+		font-weight: 600;
+		font-size: 0.85rem;
+	}
+
+	.cs-checks {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font-size: 0.85rem;
+	}
+
+	.cs-check {
+		display: grid;
+		grid-template-columns: 14px 2.4em 1fr;
+		align-items: center;
+		gap: 6px;
+		padding: 2px 0;
+	}
+
+	.cs-check-save {
+		font-weight: 600;
+		border-bottom: 1px dashed var(--border);
+		padding-bottom: 4px;
+		margin-bottom: 2px;
+	}
+
+	.cs-check-mod {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
+	}
+
+	.cs-prof {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		border: 1.5px solid var(--muted-fg);
+	}
+
+	.cs-prof.is-proficient {
+		background: var(--cs-accent);
+		border-color: var(--cs-accent);
+	}
+
+	.cs-prof.is-expert {
+		background: var(--focus);
+		border-color: var(--focus);
+		box-shadow: 0 0 0 2px var(--cs-panel), 0 0 0 3px var(--focus);
+	}
+
+	/* Panels */
+	.cs-panel {
+		padding: 12px 14px;
+		min-width: 0;
+	}
+
+	.cs-panel > h3 {
+		font-size: 0.75rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--cs-accent);
+		margin-bottom: 8px;
+	}
+
+	.cs-subhead {
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted-fg);
+		margin: 12px 0 6px !important;
+	}
+
+	.cs-pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		align-items: start;
+	}
+
+	.cs-empty {
+		margin: 0;
+		color: var(--muted-fg);
+		font-size: 0.85rem;
+	}
+
+	.cs-training {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 0.85rem;
+	}
+
+	.cs-training dd {
+		margin: 0;
+	}
+
+	/* Tables: attacks, spells, equipment */
+	.cs-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.85rem;
+	}
+
+	.cs-table th,
+	.cs-table td {
+		padding: 5px 8px;
+		text-align: left;
+		vertical-align: top;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.cs-table thead th {
+		font-size: 0.68rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted-fg);
+		white-space: nowrap;
+	}
+
+	.cs-table tbody th {
+		font-weight: 600;
+	}
+
+	.cs-table tr.is-muted {
+		opacity: 0.65;
+	}
+
+	.cs-table .cs-num {
+		text-align: right;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.cs-spell-table .cs-num {
+		text-align: center;
+	}
+
+	.cs-table tfoot th,
+	.cs-table tfoot td {
+		border-bottom: 0;
+		color: var(--muted-fg);
+		font-weight: 600;
+	}
+
+	.cs-group th {
+		font-size: 0.68rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--cs-accent);
+		padding-top: 10px !important;
+	}
+
+	.cs-link {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--link);
+		font: inherit;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.cs-link:hover {
+		text-decoration: underline;
+	}
+
+	.cs-flag {
+		display: inline-block;
+		min-width: 1.4em;
+		margin-right: 2px;
+		padding: 0 4px;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		font-size: 0.68rem;
+		font-weight: 700;
+		text-align: center;
+		text-decoration: none;
+		cursor: help;
+	}
+
+	.cs-flags {
+		white-space: nowrap;
+	}
+
+	.cs-item-meta {
+		margin-left: 6px;
+		font-size: 0.72rem;
+		font-weight: 400;
+		color: var(--muted-fg);
+	}
+
+	/* Features: collapsible, so the sheet stays scannable */
+	.cs-features {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cs-feature {
+		border-bottom: 1px solid var(--border);
+	}
+
+	.cs-feature:last-child {
+		border-bottom: 0;
+	}
+
+	.cs-feature summary,
+	.cs-feature-plain {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 10px;
+		padding: 7px 0;
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.cs-feature-plain {
+		cursor: default;
+	}
+
+	.cs-feature summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.cs-feature summary::before {
+		content: "▸";
+		color: var(--muted-fg);
+		transition: transform 0.15s;
+	}
+
+	.cs-feature[open] summary::before {
+		transform: rotate(90deg);
+	}
+
+	.cs-feature-name {
+		font-weight: 600;
+	}
+
+	.cs-feature-meta {
+		font-size: 0.75rem;
+		color: var(--muted-fg);
+	}
+
+	.cs-uses {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: auto;
+		font-size: 0.72rem;
+		color: var(--muted-fg);
+	}
+
+	.cs-feature-body {
+		padding: 0 0 10px 18px;
+		font-size: 0.85rem;
+		line-height: 1.5;
+	}
+
+	.cs-feature-body p {
+		margin: 0 0 6px;
+	}
+
+	.cs-feature-body ul,
+	.cs-feature-body ol {
+		margin: 0 0 6px;
+		padding-left: 1.2rem;
+	}
+
+	/* Spellcasting */
+	.cs-spell-stats {
+		margin-bottom: 10px;
+	}
+
+	.cs-slots {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 6px 16px;
+	}
+
+	.cs-slot {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.cs-slot-level {
+		min-width: 4.5em;
+	}
+
+	.cs-slot-count {
+		font-size: 0.8rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.cs-attunement {
+		margin: 0;
+		padding-left: 1.4rem;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 0.9rem;
+	}
+
+	.cs-attunement li {
+		padding-bottom: 4px;
+		border-bottom: 1px solid var(--border);
+		font-weight: 600;
+	}
+
+	.cs-attunement li.is-empty {
+		color: var(--muted-fg);
+		font-weight: 400;
+		font-style: italic;
+	}
+
+	.cs-coins {
+		display: grid;
+		grid-template-columns: repeat(5, 1fr);
+		gap: 6px;
+	}
+
+	.cs-coin {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 6px 2px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+	}
+
+	.cs-coin-value {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.cs-story {
+		margin: 0;
+		white-space: pre-line;
+		font-size: 0.9rem;
+	}
+
+	@media (max-width: 1100px) {
+		.cs-body,
+		.cs-page-two {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.cs-header {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 700px) {
+		.cs-vitals {
+			grid-template-columns: 96px minmax(0, 1fr);
+		}
+
+		.cs-strip {
+			grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+		}
+
+		.cs-pair,
+		.cs-abilities {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.cs-coins {
+			grid-template-columns: repeat(3, 1fr);
+		}
 	}
 
 	@media (max-width: 768px) {
@@ -2125,10 +2497,6 @@ html.theme-light {
 				flex-direction: column;
 				align-items: flex-start;
 				gap: 12px;
-			}
-
-			.abilities-grid {
-				grid-template-columns: repeat(2, minmax(0, 1fr));
 			}
 
 			.inventory-item-controls {
