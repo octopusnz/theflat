@@ -29,20 +29,20 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 - `inventory.json`: campaign inventory data
 - `urls.json`: IndexNow submission payload (key, sitemap and key URLs) — not read by the site; POST it to an IndexNow endpoint by hand
 - `data/`: cached D&D 5e API data (ability scores, classes, conditions, equipment, monsters, spells, etc.)
-- `swn/content/`: campaign/compendium markdown synced from [octopusnz/swn](https://github.com/octopusnz/swn), plus `meta.json`. `pages.json` holds page metadata (frontmatter, folder, category, etc.) and a precomputed backlink index, but not body text — each page's body is a separate file under `bodies/` (mirroring the vault's own folder structure, one `.md` per page) fetched only when that page is opened, so the ~380 KB of combined markdown isn't part of the app's boot payload. `Images/` holds the synced images (each full-size image gets a `.webp` sibling that the page prefers via `<picture>`, and a square thumbnail under `Images/thumb/`). GM-only "Hooks & Secrets" and "GM Notes" sections are stripped during sync since this page is public. This is a **manual** sync (not part of the automated deploy workflow) — re-run `scripts/fetch-swn-data.sh` and commit the result to publish vault updates.
+- `swn/content/`: campaign/compendium markdown synced from [octopusnz/swn](https://github.com/octopusnz/swn), plus `meta.json`. `pages.json` holds page metadata (frontmatter, folder, category, etc.) and a precomputed backlink index, but not body text — each page's body is a separate file under `bodies/` (mirroring the vault's own folder structure, one `.md` per page) fetched only when that page is opened, so the ~380 KB of combined markdown isn't part of the app's boot payload. `Images/` holds the synced images (each full-size image gets a `.webp` sibling that the page prefers via `<picture>`, narrower WebP copies at 560px and 1024px wide under `Images/w/<name>-<width>.webp` (only widths smaller than the original) that pages offer through `srcset`, and a square thumbnail under `Images/thumb/`). The widths are listed as `RESPONSIVE_WIDTHS` in `scripts/build_swn_manifest.py`, `scripts/build_swn_static_pages.py` and `swn/app.js`; keep all three in sync. GM-only "Hooks & Secrets" and "GM Notes" sections are stripped during sync since this page is public. This is a **manual** sync (not part of the automated deploy workflow) — re-run `scripts/fetch-swn-data.sh` and commit the result to publish vault updates.
 
 ## Analytics
 
 Every page loads Google Tag Manager (`GTM-W8RGXCTR`), which fires the GA4 Google tag. Two things to keep in step when editing pages:
 
 - **CSP.** Each page's `Content-Security-Policy` meta tag (and `CSP` in `scripts/build_swn_static_pages.py`) must allow GA4's collection hosts in `connect-src`: `*.google-analytics.com`, `analytics.google.com`, `*.analytics.google.com`, `*.g.doubleclick.net`, `www.google.com`. Allowing only `www.google-analytics.com` silently blocks every hit, and `*.analytics.google.com` does not cover the bare `analytics.google.com` host that GA4 also posts to.
-- **Rocket Loader.** The GTM snippet carries `data-cfasync="false"` so Cloudflare Rocket Loader doesn't defer it.
+- **Rocket Loader.** Every executable `<script>` (GTM snippet, inline scripts and `src` scripts) carries `data-cfasync="false"` so Cloudflare Rocket Loader leaves it alone if it's ever switched on: it otherwise defers the scripts and rewrites their `type`, which makes the served HTML invalid.
 
 The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each in-app view renders it pushes a `virtual_page_view` event to `dataLayer` with a path-style `page_location` (`#/page/X` → `/swn/page/X`), `page_referrer` and the rendered `page_title`. In GTM this needs a Custom Event trigger on `virtual_page_view` and a GA4 Event tag sending `page_view` with those three parameters; turn off GA4 enhanced measurement's "page changes based on browser history events" so views aren't double-counted.
 
 ## GitHub Actions Workflows
 
-- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json`, builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), then deploys it to GitHub Pages — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
+- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json`, builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), deploys it to GitHub Pages, then purges Cloudflare's cache (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` repo secrets; the step skips itself without them) — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
 
 ## Scripts
 
@@ -61,7 +61,7 @@ Image generation tooling (drafting/requesting portrait images via the Grok Imagi
 - `apple-touch-icon.png`: iOS home screen icon
 - `favicon-16x16.png` / `favicon-32x32.png` / `favicon-96x96.png` / `favicon.ico` / `favicon.svg`: favicons
 - `map.jpg` / `map.webp`: campaign map image. `rpg.html` loads the WebP and falls back to the JPEG if the browser can't decode it, so both must stay in sync. Regenerate the WebP after changing the JPEG:
-  `python3 -c "from PIL import Image; Image.open('map.jpg').convert('RGB').save('map.webp', quality=85, method=6)"`
+  `python3 -c "from PIL import Image; Image.open('map.jpg').convert('RGB').save('map.webp', quality=75, method=6)"`
 - `robots.txt`: crawler rules
 - `sitemap.xml`: sitemap for search engines
 - `humans.txt`: human-friendly site attribution/metadata

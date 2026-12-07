@@ -160,6 +160,29 @@
 		return 'content/Images/' + encodeURIComponent(file);
 	}
 
+	// Narrower WebP copies the sync step writes as Images/w/<stem>-<W>.webp,
+	// for each width below that is smaller than the original (see
+	// RESPONSIVE_WIDTHS in scripts/build_swn_manifest.py — keep in sync).
+	var RESPONSIVE_WIDTHS = [560, 1024];
+
+	// Overview banner (galaxy.jpg is 1536px wide). It fills <main>: 100% of a
+	// column capped at 1100px with 16px padding each side.
+	var BANNER_SRCSET = webpSrcset('galaxy.jpg', 1536);
+	var BANNER_SIZES = '(max-width: 1100px) calc(100vw - 32px), 1068px';
+
+	// srcset for the WebP <source>: the narrower variants plus the full-size
+	// WebP. Without a known width there are no variants to offer.
+	function webpSrcset(path, fullWidth) {
+		var full = imageUrl(path, 'webp');
+		if (!full || !fullWidth) return full;
+		var stem = String(path).trim().split('/').pop().replace(/\.[^.]+$/, '');
+		var parts = RESPONSIVE_WIDTHS.filter(function (w) { return w < fullWidth; }).map(function (w) {
+			return 'content/Images/w/' + encodeURIComponent(stem + '-' + w + '.webp') + ' ' + w + 'w';
+		});
+		parts.push(full + ' ' + fullWidth + 'w');
+		return parts.join(', ');
+	}
+
 	function pageLink(id, label, cls) {
 		var page = state.byId.get(id);
 		var title = page ? '' : ' title="Not synced to this site"';
@@ -517,7 +540,9 @@
 
 		var html = '';
 		html += '<picture class="banner-picture">' +
-			'<source srcset="content/Images/galaxy.webp" type="image/webp">' +
+			// Keep srcset/sizes identical to the preload in swn/index.html, or
+			// the browser fetches the banner twice.
+			'<source srcset="' + BANNER_SRCSET + '" sizes="' + BANNER_SIZES + '" type="image/webp">' +
 			'<img class="banner" src="content/Images/galaxy.jpg" alt="" width="1536" height="1024" loading="eager" fetchpriority="high">' +
 			'</picture>';
 		html += '<a class="back-link" href="#/browse">Browse all ' + pages.length + ' pages →</a>';
@@ -785,9 +810,12 @@
 			if (pageImgSrc) {
 				var dims = Array.isArray(page.image_size) ? page.image_size : null;
 				var dimAttrs = dims ? ' width="' + dims[0] + '" height="' + dims[1] + '"' : '';
+				// Near the top of the page and usually its largest element, so it
+				// loads eagerly at high priority rather than lazily. Displayed at
+				// most 280px wide (.page-image), hence sizes="280px".
 				html += '<picture class="page-picture">' +
-					'<source srcset="' + imageUrl(fm.image, 'webp') + '" type="image/webp">' +
-					'<img class="page-image" src="' + pageImgSrc + '" alt="' + escapeHtml(page.name) + '"' + dimAttrs + ' loading="lazy">' +
+					'<source srcset="' + webpSrcset(fm.image, dims && dims[0]) + '" sizes="280px" type="image/webp">' +
+					'<img class="page-image" src="' + pageImgSrc + '" alt="' + escapeHtml(page.name) + '"' + dimAttrs + ' fetchpriority="high">' +
 					'</picture>';
 			}
 

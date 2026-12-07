@@ -37,6 +37,14 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 IMAGE_MAX_DIMENSION = 1600
 IMAGE_JPEG_QUALITY = 82
 IMAGE_WEBP_QUALITY = 82
+# Narrower WebP copies of each full-size image, written as
+# Images/w/<stem>-<width>.webp for every width here that is *smaller* than
+# the image itself. The pages offer them through srcset, so a browser
+# showing a 280px-wide portrait or a 260px-tall banner doesn't download the
+# 768-1600px original. swn/app.js and build_swn_static_pages.py derive which
+# variants exist from page["image_size"] with the same "width < original"
+# rule — keep RESPONSIVE_WIDTHS in sync with both.
+RESPONSIVE_WIDTHS = (560, 1024)
 THUMB_SIZE = 96
 THUMB_JPEG_QUALITY = 75
 THUMB_BG = (15, 23, 42)  # matches swn/index.html's dark --card-bg
@@ -118,6 +126,22 @@ def _flatten_rgb(img: Image.Image, bg=THUMB_BG) -> Image.Image:
     return img.convert("RGB")
 
 
+def write_width_variants(full: Image.Image, stem: str, images_out: Path, keep_alpha: bool) -> None:
+    """Write Images/w/<stem>-<W>.webp for each RESPONSIVE_WIDTHS entry
+    narrower than `full` (see RESPONSIVE_WIDTHS for why)."""
+    variants_out = images_out / "w"
+    variants_out.mkdir(parents=True, exist_ok=True)
+    base = full.convert("RGBA") if keep_alpha else _flatten_rgb(full)
+    for target in RESPONSIVE_WIDTHS:
+        if target >= full.width:
+            continue
+        height = round(full.height * target / full.width)
+        base.resize((target, height), Image.LANCZOS).save(
+            variants_out / f"{stem}-{target}.webp", format="WEBP",
+            quality=IMAGE_WEBP_QUALITY, method=6,
+        )
+
+
 def optimize_image(src: Path, images_out: Path, thumbs_out: Path) -> tuple:
     """Re-encode one vault image for the web: cap resolution, strip
     embedded metadata (Pillow drops EXIF unless it's explicitly
@@ -159,6 +183,8 @@ def optimize_image(src: Path, images_out: Path, thumbs_out: Path) -> tuple:
                 images_out / (src.stem + ".webp"), format="WEBP",
                 quality=IMAGE_WEBP_QUALITY, method=6,
             )
+
+        write_width_variants(full, src.stem, images_out, keep_alpha=_has_visible_alpha(im))
 
         thumb = ImageOps.fit(_flatten_rgb(im), (THUMB_SIZE, THUMB_SIZE), Image.LANCZOS)
         thumb.save(

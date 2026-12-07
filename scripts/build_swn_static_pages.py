@@ -57,7 +57,6 @@ HEAD_ICONS = """\t\t<link rel="apple-touch-icon" sizes="180x180" href="/apple-to
 \t\t<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 \t\t<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 \t\t<link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
-\t\t<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 \t\t<link rel="manifest" href="/site.webmanifest">
 \t\t<link rel="stylesheet" href="/shared.css">
 \t\t<link rel="stylesheet" href="/swn/swn.css">"""
@@ -76,14 +75,14 @@ GTM_HEAD = """\t\t<!-- Google Tag Manager -->
 \t\t<!-- End Google Tag Manager -->
 
 \t\t<link rel="preconnect" href="https://www.googletagmanager.com">
-\t\t<link rel="preconnect" href="https://www.google-analytics.com">
+\t\t<link rel="preconnect" href="https://analytics.google.com">
 \t\t<link rel="dns-prefetch" href="https://www.googletagmanager.com">
-\t\t<link rel="dns-prefetch" href="https://www.google-analytics.com">"""
+\t\t<link rel="dns-prefetch" href="https://analytics.google.com">"""
 
 GTM_NOSCRIPT = ('\t\t<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W8RGXCTR"\n'
                 '\t\theight="0" width="0" title="Google Tag Manager" style="display:none;visibility:hidden"></iframe></noscript>')
 
-THEME_FLASH_SCRIPT = """\t\t<script>
+THEME_FLASH_SCRIPT = """\t\t<script data-cfasync="false">
 \t\t\t// Apply theme BEFORE page render to prevent flash
 \t\t\t(function() {
 \t\t\t\tconst savedTheme = localStorage.getItem('theme');
@@ -93,7 +92,7 @@ THEME_FLASH_SCRIPT = """\t\t<script>
 \t\t\t})();
 \t\t</script>"""
 
-THEME_TOGGLE_SCRIPT = """\t\t<script>
+THEME_TOGGLE_SCRIPT = """\t\t<script data-cfasync="false">
 \t\t\tconst themeToggle = document.getElementById('theme-toggle');
 \t\t\tconst themeLabel = document.getElementById('theme-label');
 \t\t\tconst htmlEl = document.documentElement;
@@ -186,6 +185,26 @@ def image_url(image_field, size=None):
     if size == "webp":
         return "/swn/content/Images/" + encode_uri_component(stem + ".webp")
     return "/swn/content/Images/" + encode_uri_component(file)
+
+
+# Mirrors RESPONSIVE_WIDTHS in scripts/build_swn_manifest.py (which writes
+# the Images/w/<stem>-<W>.webp variants) and swn/app.js — keep in sync.
+RESPONSIVE_WIDTHS = (560, 1024)
+
+
+def webp_srcset(image_field, full_width):
+    """srcset for the WebP <source>: each narrower variant that exists (only
+    widths below the original are generated) plus the full-size WebP."""
+    full = image_url(image_field, "webp")
+    if not full or not full_width:
+        return full
+    stem = str(image_field).strip().split("/")[-1].rsplit(".", 1)[0]
+    parts = [
+        f"/swn/content/Images/w/{encode_uri_component(f'{stem}-{w}.webp')} {w}w"
+        for w in RESPONSIVE_WIDTHS if w < full_width
+    ]
+    parts.append(f"{full} {full_width}w")
+    return ", ".join(parts)
 
 
 class Compendium:
@@ -359,11 +378,15 @@ def render_page(page, comp, body_html, toc):
     page_img_src = image_url(fm.get("image"))
     if page_img_src:
         dims = page.get("image_size")
-        dim_attrs = f' width="{dims[0]}" height="{dims[1]}"' if isinstance(dims, list) and len(dims) == 2 else ""
+        has_dims = isinstance(dims, list) and len(dims) == 2
+        dim_attrs = f' width="{dims[0]}" height="{dims[1]}"' if has_dims else ""
+        srcset = webp_srcset(fm.get("image"), dims[0] if has_dims else None)
+        # Near the top and usually the page's largest element: load it
+        # eagerly at high priority. Shown at most 280px wide (.page-image).
         html_parts.append(
             '<picture class="page-picture">'
-            f'<source srcset="{image_url(fm.get("image"), "webp")}" type="image/webp">'
-            f'<img class="page-image" src="{page_img_src}" alt="{escape_html(page["name"])}"{dim_attrs} loading="lazy">'
+            f'<source srcset="{escape_html(srcset)}" sizes="280px" type="image/webp">'
+            f'<img class="page-image" src="{page_img_src}" alt="{escape_html(page["name"])}"{dim_attrs} fetchpriority="high">'
             "</picture>"
         )
 

@@ -14,9 +14,9 @@
 		<!-- End Google Tag Manager -->
 
 		<link rel="preconnect" href="https://www.googletagmanager.com">
-		<link rel="preconnect" href="https://www.google-analytics.com">
+		<link rel="preconnect" href="https://analytics.google.com">
 		<link rel="dns-prefetch" href="https://www.googletagmanager.com">
-		<link rel="dns-prefetch" href="https://www.google-analytics.com">
+		<link rel="dns-prefetch" href="https://analytics.google.com">
 		<!-- Detail lookups (spells, monsters, equipment) hit the API directly; the
 		     cached data/*.json files only hold index lists. -->
 		<link rel="preconnect" href="https://www.dnd5eapi.co" crossorigin>
@@ -25,7 +25,7 @@
 		     when the map renders, rather than downloading both. -->
 		<link rel="preload" as="image" href="/map.webp" type="image/webp" fetchpriority="high">
 
-		<script>
+		<script data-cfasync="false">
 			// Apply theme BEFORE page render to prevent flash
 			(function() {
 				const savedTheme = localStorage.getItem('theme');
@@ -80,7 +80,6 @@
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 		<link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
-		<link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="manifest" href="/site.webmanifest">
 		<link rel="stylesheet" href="/shared.css">
 		<link rel="stylesheet" href="/rpg.css">
@@ -719,6 +718,6 @@
 			</div>
 		</dialog>
 
-		<script src="/rpg.js"></script>
+		<script data-cfasync="false" src="/rpg.js"></script>
 </body>
 </html>

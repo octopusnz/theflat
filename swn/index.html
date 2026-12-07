@@ -14,11 +14,11 @@
 		<!-- End Google Tag Manager -->
 
 		<link rel="preconnect" href="https://www.googletagmanager.com">
-		<link rel="preconnect" href="https://www.google-analytics.com">
+		<link rel="preconnect" href="https://analytics.google.com">
 		<link rel="dns-prefetch" href="https://www.googletagmanager.com">
-		<link rel="dns-prefetch" href="https://www.google-analytics.com">
+		<link rel="dns-prefetch" href="https://analytics.google.com">
 
-		<script>
+		<script data-cfasync="false">
 			// Apply theme BEFORE page render to prevent flash
 			(function() {
 				const savedTheme = localStorage.getItem('theme');
@@ -53,10 +53,34 @@
 		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 		<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 		<link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
-		<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 		<link rel="manifest" href="/site.webmanifest">
 		<link rel="stylesheet" href="/shared.css">
 		<link rel="stylesheet" href="swn.css">
+
+		<!-- Nothing renders until app.js has fetched pages.json, and the overview
+		     banner (usually the largest element) is only discovered after that.
+		     Start both downloads with the HTML instead. crossorigin="anonymous"
+		     matches fetch()'s default same-origin credentials mode so the
+		     preloaded response is reused. The banner is only on the overview, so
+		     it's preloaded only when the URL is the overview (a deep link to
+		     #/page/… would otherwise download it for nothing). Its
+		     imagesrcset/imagesizes must stay identical to BANNER_SRCSET/
+		     BANNER_SIZES in app.js, or the browser fetches it twice. -->
+		<link rel="preload" href="content/pages.json" as="fetch" type="application/json" crossorigin="anonymous">
+		<script data-cfasync="false">
+			(function () {
+				var h = location.hash;
+				if (h && h !== '#' && h !== '#/') return;
+				var l = document.createElement('link');
+				l.rel = 'preload';
+				l.as = 'image';
+				l.type = 'image/webp';
+				l.setAttribute('fetchpriority', 'high');
+				l.setAttribute('imagesrcset', 'content/Images/w/galaxy-560.webp 560w, content/Images/w/galaxy-1024.webp 1024w, content/Images/galaxy.webp 1536w');
+				l.setAttribute('imagesizes', '(max-width: 1100px) calc(100vw - 32px), 1068px');
+				document.head.appendChild(l);
+			})();
+		</script>
 	</head>
 	<body>
 		<!-- Google Tag Manager (noscript) -->
@@ -169,9 +193,9 @@
 		<!-- defer lets both download in parallel with the tail of the document.
 		     Execution order is preserved, so marked is always ready before app.js
 		     renders any markdown. -->
-		<script defer src="vendor/marked.min.js"></script>
-		<script defer src="app.js"></script>
-		<script>
+		<script data-cfasync="false" defer src="vendor/marked.min.js"></script>
+		<script data-cfasync="false" defer src="app.js"></script>
+		<script data-cfasync="false">
 			// Theme toggle functionality
 			const themeToggle = document.getElementById('theme-toggle');
 			const themeLabel = document.getElementById('theme-label');
