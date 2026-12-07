@@ -164,6 +164,11 @@
 						</button>
 					</li>
 					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="magic-items">
+							<span>Magic Items</span>
+						</button>
+					</li>
+					<li>
 						<button type="button" class="category-item search-category-item" data-search-type="spells">
 							<span>Spells</span>
 						</button>
@@ -184,6 +189,16 @@
 						</button>
 					</li>
 					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="backgrounds">
+							<span>Backgrounds</span>
+						</button>
+					</li>
+					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="feats">
+							<span>Feats</span>
+						</button>
+					</li>
+					<li>
 						<button type="button" class="category-item search-category-item" data-search-type="skills">
 							<span>Skills</span>
 						</button>
@@ -194,6 +209,11 @@
 						</button>
 					</li>
 					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="poisons">
+							<span>Poisons</span>
+						</button>
+					</li>
+					<li>
 						<button type="button" class="category-item search-category-item" data-search-type="damage-types">
 							<span>Damage Types</span>
 						</button>
@@ -201,6 +221,11 @@
 					<li>
 						<button type="button" class="category-item search-category-item" data-search-type="ability-scores">
 							<span>Ability Scores</span>
+						</button>
+					</li>
+					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="alignments">
+							<span>Alignments</span>
 						</button>
 					</li>
 					<li>
@@ -241,6 +266,11 @@
 					<li>
 						<button type="button" class="category-item search-category-item" data-search-type="weapon-properties">
 							<span>Weapon Properties</span>
+						</button>
+					</li>
+					<li>
+						<button type="button" class="category-item search-category-item" data-search-type="weapon-mastery-properties">
+							<span>Weapon Mastery</span>
 						</button>
 					</li>
 					<li>
@@ -297,14 +327,19 @@
 								<input type="text" id="search-query" class="search-input-hero" placeholder="Enter text" autocomplete="off" aria-label="Search query">
 								<select id="search-type" class="search-type-dropdown" aria-label="Rules category to search">
 									<option value="equipment">Equipment</option>
+									<option value="magic-items">Magic Items</option>
 									<option value="spells">Spells</option>
 									<option value="monsters">Monsters</option>
 									<option value="classes">Classes</option>
 									<option value="species">Species</option>
+									<option value="backgrounds">Backgrounds</option>
+									<option value="feats">Feats</option>
 									<option value="skills">Skills</option>
 									<option value="conditions">Conditions</option>
+									<option value="poisons">Poisons</option>
 									<option value="damage-types">Damage Types</option>
 									<option value="ability-scores">Ability Scores</option>
+									<option value="alignments">Alignments</option>
 									<option value="languages">Languages</option>
 									<option value="traits">Traits</option>
 									<option value="features">Features</option>
@@ -313,6 +348,7 @@
 									<option value="subspecies">Subspecies</option>
 									<option value="magic-schools">Magic Schools</option>
 									<option value="weapon-properties">Weapon Properties</option>
+									<option value="weapon-mastery-properties">Weapon Mastery</option>
 									<option value="equipment-categories">Equipment Categories</option>
 								</select>
 							</div>
@@ -397,6 +433,14 @@
 									<label>
 										<span>Number of items:</span>
 										<input type="number" id="loot-count" min="1" max="20" value="5" class="generator-input">
+									</label>
+									<label>
+										<span>Magic items:</span>
+										<select id="loot-magic" class="generator-input">
+											<option value="none">None</option>
+											<option value="some" selected>Some</option>
+											<option value="only">Only magic items</option>
+										</select>
 									</label>
 								</div>
 								<div class="generator-results" id="loot-results">

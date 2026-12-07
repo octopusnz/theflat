@@ -1229,6 +1229,62 @@ html.theme-light {
 		margin-top: 0;
 	}
 
+	.search-result-description ul {
+		margin: 8px 0;
+		padding-left: 1.25rem;
+	}
+
+	/* An expanded card spans the whole row and shows its full rules text. */
+	.search-result-item.expanded {
+		grid-column: 1 / -1;
+		height: auto;
+		cursor: default;
+	}
+
+	.search-result-item.expanded:hover {
+		transform: none;
+	}
+
+	.search-result-item.expanded .search-result-description {
+		max-height: none;
+		overflow: visible;
+	}
+
+	.search-result-toggle {
+		align-self: flex-start;
+		margin-top: 8px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--link);
+		font: inherit;
+		font-size: 0.8125rem;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.dnd-table-wrap {
+		overflow-x: auto;
+		margin: 8px 0;
+	}
+
+	.dnd-table {
+		border-collapse: collapse;
+		font-size: 0.8125rem;
+	}
+
+	.dnd-table th,
+	.dnd-table td {
+		padding: 4px 8px;
+		border: 1px solid var(--border);
+		text-align: left;
+		vertical-align: top;
+	}
+
+	.dnd-table th {
+		background: var(--hover);
+	}
+
 	.search-result-metadata {
 		display: flex;
 		flex-direction: column;

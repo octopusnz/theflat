@@ -2328,13 +2328,94 @@ async loadInventory() {
 			.filter(Boolean);
 	}
 
-	// Escapes first, then turns the API's **bold** markers into <strong>.
+	// Escapes first, then turns the API's **bold** and *italic* markers into
+	// <strong> and <em>.
 	function dndInlineHtml(text) {
-		return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+		return escapeHtml(text)
+			.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+			.replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>')
+			// "_Name._", often inside bold ("**_Spell Absorption._**").
+			.replace(/(^|[\s(>])_([^_\s][^_]*?)_(?=$|[\s.,;:!?)<])/g, '$1<em>$2</em>');
+	}
+
+	// Lines of a description that are Markdown structure rather than prose:
+	// table rows ("| 1d100 | Creature |"), list items ("- Dagger") and
+	// headings ("##### Actions"). Magic items use all three.
+	const DND_TABLE_LINE = /^\|/;
+	const DND_LIST_LINE = /^[-*]\s+/;
+	const DND_HEADING_LINE = /^#{1,6}\s+/;
+
+	function dndIsProse(line) {
+		return !DND_TABLE_LINE.test(line) && !DND_LIST_LINE.test(line) && !DND_HEADING_LINE.test(line);
+	}
+
+	function dndTableHtml(lines) {
+		const cells = line => line.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim());
+		const isDivider = line => /^[|\s:-]+$/.test(line) && line.includes('-');
+		let head = '';
+		let rows = lines;
+		if (lines.length > 1 && isDivider(lines[1])) {
+			head = `<thead><tr>${cells(lines[0]).map(c => `<th scope="col">${dndInlineHtml(c)}</th>`).join('')}</tr></thead>`;
+			rows = lines.slice(2);
+		}
+		const body = rows.filter(line => !isDivider(line))
+			.map(line => `<tr>${cells(line).map(c => `<td>${dndInlineHtml(c)}</td>`).join('')}</tr>`)
+			.join('');
+		return `<div class="dnd-table-wrap"><table class="dnd-table">${head}<tbody>${body}</tbody></table></div>`;
+	}
+
+	// Paragraphs (from dndDescriptionParagraphs) as HTML, grouping runs of
+	// table rows into a <table> and list items into a <ul>.
+	function dndParagraphsHtml(paragraphs) {
+		const out = [];
+		for (let i = 0; i < paragraphs.length;) {
+			const line = paragraphs[i];
+			if (DND_TABLE_LINE.test(line) || DND_LIST_LINE.test(line)) {
+				const pattern = DND_TABLE_LINE.test(line) ? DND_TABLE_LINE : DND_LIST_LINE;
+				const run = [];
+				while (i < paragraphs.length && pattern.test(paragraphs[i])) run.push(paragraphs[i++]);
+				out.push(pattern === DND_TABLE_LINE
+					? dndTableHtml(run)
+					: `<ul>${run.map(l => `<li>${dndInlineHtml(l.replace(DND_LIST_LINE, ''))}</li>`).join('')}</ul>`);
+				continue;
+			}
+			out.push(DND_HEADING_LINE.test(line)
+				? `<p class="dnd-desc-heading"><strong>${dndInlineHtml(line.replace(DND_HEADING_LINE, ''))}</strong></p>`
+				: `<p>${dndInlineHtml(line)}</p>`);
+			i++;
+		}
+		return out.join('');
 	}
 
 	function dndDescriptionHtml(item) {
-		return dndDescriptionParagraphs(item).map(p => `<p>${dndInlineHtml(p)}</p>`).join('');
+		return dndParagraphsHtml(dndDescriptionParagraphs(item));
+	}
+
+	// A magic item's desc starts with its type line ("Wondrous Item",
+	// "Weapon (Any Ammunition)"), shown as metadata instead of as text.
+	function dndMagicItemParts(item) {
+		const paragraphs = dndDescriptionParagraphs(item);
+		const first = paragraphs[0] || '';
+		if (paragraphs.length > 1 && first.length <= 100 && !/[.:]$/.test(first) && dndIsProse(first)) {
+			return { typeLine: first, paragraphs: paragraphs.slice(1) };
+		}
+		return { typeLine: '', paragraphs };
+	}
+
+	// Rules text names conditions ("has the Poisoned condition") and damage
+	// types ("6d10 Force damage"); these become Explore links.
+	const DND_CONDITIONS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
+	const DND_DAMAGE_TYPES = ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'];
+
+	function dndMentioned(text, names, suffix) {
+		const pattern = new RegExp(`\\b(${names.join('|')})\\s+${suffix}\\b`, 'g');
+		const found = new Set();
+		for (const match of text.matchAll(pattern)) found.add(match[1]);
+		return [...found];
+	}
+
+	function dndTitleCase(text) {
+		return String(text).replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 	}
 
 	// 2024 equipment lists several categories (equipment_categories: e.g.
@@ -2821,7 +2902,19 @@ async loadInventory() {
 				typeSelect.addEventListener('blur', () => setTimeout(clearFocused, 0));
 			}
 
+			// The clamp's column width changes with the window.
+			window.addEventListener('resize', debounce(() => this.markLongDescriptions(resultsContainer), 200));
+
 			resultsContainer.addEventListener('click', (event) => {
+				const toggle = event.target.closest('.search-result-toggle');
+				if (toggle) {
+					const card = toggle.closest('.search-result-item');
+					const expanded = card.classList.toggle('expanded');
+					toggle.setAttribute('aria-expanded', String(expanded));
+					toggle.textContent = expanded ? 'Show less' : 'Show full text';
+					if (!expanded) card.scrollIntoView({ block: 'nearest' });
+					return;
+				}
 				const ref = event.target.closest('.search-ref');
 				if (!ref) return;
 				const nextType = ref.dataset.searchType;
@@ -2916,14 +3009,28 @@ async loadInventory() {
 			);
 
 			// Render results based on type
-			resultsContainer.innerHTML = fullResults.map(item => 
+			resultsContainer.innerHTML = fullResults.map(item =>
 				this.renderSearchResult(item, type)
 			).join('');
 			resultsContainer.classList.add('has-results');
+			this.markLongDescriptions(resultsContainer);
 		} catch (error) {
 			console.error('Error performing search:', error);
 			resultsContainer.innerHTML = '<div class="empty-state">Error loading data. Please try again.</div>';
 		}
+	}
+
+	// Shows the "Show full text" toggle only on cards whose description is
+	// actually cut off by the clamp (none are on narrow screens).
+	markLongDescriptions(container) {
+		container.querySelectorAll('.search-result-item').forEach(card => {
+			const description = card.querySelector('.search-result-description');
+			const toggle = card.querySelector('.search-result-toggle');
+			if (!description || !toggle) return;
+			// Not laid out (results rendered while the page is hidden): show it.
+			const measurable = description.clientHeight > 0;
+			toggle.classList.toggle('hidden', measurable && description.scrollHeight <= description.clientHeight + 1);
+		});
 	}
 
 	renderSearchResult(item, type) {
@@ -2937,10 +3044,14 @@ async loadInventory() {
 
 		html += `</div>`;
 
-		// Description (2024: description; 2014 and magic items: desc)
-		const descriptionHtml = dndDescriptionHtml(item);
+		// Description (2024: description; 2014 and magic items: desc). Clamped
+		// to a few lines in the grid; the toggle (shown by markLongDescriptions
+		// only when text is cut off) opens the card across the full row.
+		const paragraphs = type === 'magic-items' ? dndMagicItemParts(item).paragraphs : dndDescriptionParagraphs(item);
+		const descriptionHtml = dndParagraphsHtml(paragraphs);
 		if (descriptionHtml) {
 			html += `<div class="search-result-description">${descriptionHtml}</div>`;
+			html += `<button type="button" class="search-result-toggle hidden" aria-expanded="false">Show full text</button>`;
 		}
 
 		// Add cross-references if available
@@ -3000,6 +3111,90 @@ async loadInventory() {
 				if (item.duration) html += `<p><strong>Duration:</strong> ${escapeHtml(item.duration)}</p>`;
 				if (item.concentration) html += `<p><strong>Requires Concentration</strong></p>`;
 				if (item.ritual) html += `<p><strong>Can be cast as ritual</strong></p>`;
+				if (item.attack_type) html += `<p><strong>Attack:</strong> ${escapeHtml(dndTitleCase(item.attack_type))} spell attack</p>`;
+				if (item.dc?.dc_type) {
+					const success = item.dc.dc_success === 'half' ? ' (half on success)' : item.dc.dc_success === 'none' ? ' (no effect on success)' : '';
+					html += `<p><strong>Saving Throw:</strong> ${escapeHtml(item.dc.dc_type.name)}${escapeHtml(success)}</p>`;
+				}
+				if (item.area_of_effect?.size) html += `<p><strong>Area:</strong> ${escapeHtml(item.area_of_effect.size)}-ft ${escapeHtml(item.area_of_effect.type)}</p>`;
+				{
+					// Damage/healing keyed by slot level (leveled spells) or
+					// character level (cantrips); the lowest entry is the base.
+					const firstOf = scale => {
+						if (!scale || typeof scale !== 'object') return '';
+						const keys = Object.keys(scale).sort((a, b) => Number(a) - Number(b));
+						return keys.length ? scale[keys[0]] : '';
+					};
+					const damage = firstOf(item.damage?.damage_at_slot_level) || firstOf(item.damage?.damage_at_character_level);
+					const damageType = item.damage?.damage_type?.name || '';
+					if (damage || damageType) html += `<p><strong>Damage:</strong> ${escapeHtml([damage, damageType].filter(Boolean).join(' '))}</p>`;
+					const heal = firstOf(item.heal_at_slot_level);
+					if (heal) html += `<p><strong>Healing:</strong> ${escapeHtml(heal)}</p>`;
+				}
+				if (Array.isArray(item.classes) && item.classes.length > 0) {
+					html += `<p><strong>Classes:</strong> ${item.classes.map(c => escapeHtml(c.name || c)).join(', ')}</p>`;
+				}
+				break;
+
+			case 'magic-items': {
+				const { typeLine } = dndMagicItemParts(item);
+				if (typeLine) html += `<p><strong>Type:</strong> ${escapeHtml(typeLine)}</p>`;
+				if (item.rarity) html += `<p><strong>Rarity:</strong> ${escapeHtml(item.rarity.name || item.rarity)}</p>`;
+				if (item.attunement) {
+					const limitedTo = item['limited-to'];
+					html += `<p><strong>Attunement:</strong> Required${limitedTo ? ` (by a ${escapeHtml(limitedTo)})` : ''}</p>`;
+				}
+				if (Array.isArray(item.variants) && item.variants.length > 0) {
+					html += `<p><strong>Variants:</strong> ${item.variants.map(v => escapeHtml(v.name || v)).join(', ')}</p>`;
+				}
+				break;
+			}
+
+			case 'feats': {
+				const featTypes = { origin: 'Origin', general: 'General', 'fighting-style': 'Fighting Style', 'epic-boon': 'Epic Boon' };
+				if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(featTypes[item.type] || dndTitleCase(item.type))}</p>`;
+				const prerequisites = [];
+				if (item.prerequisites?.minimum_level) prerequisites.push(`Level ${item.prerequisites.minimum_level}+`);
+				if (item.prerequisites?.feature_named) prerequisites.push(`${item.prerequisites.feature_named} feature`);
+				if (item.prerequisite_options?.desc) prerequisites.push(item.prerequisite_options.desc);
+				if (prerequisites.length) html += `<p><strong>Prerequisites:</strong> ${escapeHtml(prerequisites.join('; '))}</p>`;
+				if (item.repeatable) html += `<p><strong>Repeatable:</strong> ${escapeHtml(item.repeatable)}</p>`;
+				break;
+			}
+
+			// 2024 backgrounds carry the ability score increases (formerly on
+			// races) and an origin feat.
+			case 'backgrounds':
+				if (Array.isArray(item.ability_scores) && item.ability_scores.length > 0) {
+					html += `<p><strong>Ability Scores:</strong> ${item.ability_scores.map(a => escapeHtml(a.name || a)).join(', ')}</p>`;
+				}
+				if (item.feat?.name) html += `<p><strong>Origin Feat:</strong> ${escapeHtml(item.feat.name)}${item.feat.note ? ` (${escapeHtml(item.feat.note)})` : ''}</p>`;
+				if (Array.isArray(item.proficiencies) && item.proficiencies.length > 0) {
+					html += `<p><strong>Proficiencies:</strong> ${item.proficiencies.map(p => escapeHtml(p.name || p)).join(', ')}</p>`;
+				}
+				if (Array.isArray(item.proficiency_choices)) {
+					item.proficiency_choices.forEach(choice => {
+						if (choice?.desc) html += `<p><strong>Choose:</strong> ${escapeHtml(choice.desc)}</p>`;
+					});
+				}
+				if (Array.isArray(item.equipment_options)) {
+					item.equipment_options.forEach(option => {
+						if (option?.desc) html += `<p><strong>Equipment:</strong> ${escapeHtml(option.desc)}</p>`;
+					});
+				}
+				break;
+
+			case 'poisons':
+				if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(dndTitleCase(item.type))}</p>`;
+				if (item.cost !== undefined && item.cost !== null) html += `<p><strong>Cost:</strong> ${escapeHtml(item.cost)} GP per dose</p>`;
+				break;
+
+			case 'alignments':
+				if (item.abbreviation) html += `<p><strong>Abbreviation:</strong> ${escapeHtml(item.abbreviation)}</p>`;
+				break;
+
+			case 'weapon-mastery-properties':
+				// Mastery details shown in description
 				break;
 
 			case 'monsters':
@@ -3027,8 +3222,19 @@ async loadInventory() {
 				if (item.saving_throws && Array.isArray(item.saving_throws)) {
 					html += `<p><strong>Saving Throws:</strong> ${item.saving_throws.map(s => escapeHtml(s.name || s)).join(', ')}</p>`;
 				}
-				if (item.skill_proficiencies && Array.isArray(item.skill_proficiencies)) {
-					html += `<p><strong>Skill Proficiencies Available:</strong> ${item.skill_proficiencies.map(s => escapeHtml(s.name || s)).join(', ')}</p>`;
+				if (item.primary_ability?.desc) html += `<p><strong>Primary Ability:</strong> ${escapeHtml(item.primary_ability.desc)}</p>`;
+				if (Array.isArray(item.proficiencies) && item.proficiencies.length > 0) {
+					const proficiencies = item.proficiencies.map(p => p.name || p).filter(name => !/^Saving Throw:/.test(name));
+					if (proficiencies.length) html += `<p><strong>Proficiencies:</strong> ${proficiencies.map(escapeHtml).join(', ')}</p>`;
+				}
+				// 2024: proficiency_choices[].desc ("Choose 2: Arcana, History, ...").
+				if (Array.isArray(item.proficiency_choices)) {
+					item.proficiency_choices.forEach(choice => {
+						if (choice?.desc) html += `<p><strong>Skills:</strong> ${escapeHtml(choice.desc)}</p>`;
+					});
+				}
+				if (Array.isArray(item.subclasses) && item.subclasses.length > 0) {
+					html += `<p><strong>Subclasses:</strong> ${item.subclasses.map(s => escapeHtml(s.name || s)).join(', ')}</p>`;
 				}
 				break;
 
@@ -3143,6 +3349,12 @@ async loadInventory() {
 			seen.add(key);
 			refs.push({ label, value, type: refType, query });
 		};
+		// Conditions and damage types named in the rules text.
+		const addMentions = () => {
+			const text = dndDescriptionParagraphs(item).join(' ');
+			dndMentioned(text, DND_CONDITIONS, 'condition').forEach(name => addRef('Condition', name, 'conditions', name));
+			dndMentioned(text, DND_DAMAGE_TYPES, 'damage').forEach(name => addRef('Damage Type', name, 'damage-types', name));
+		};
 
 		switch(type) {
 			case 'spells':
@@ -3150,6 +3362,39 @@ async loadInventory() {
 					const schoolName = item.school.name || item.school;
 					addRef('School', schoolName, 'magic-schools', schoolName);
 				}
+				if (item.damage?.damage_type?.name) addRef('Damage Type', item.damage.damage_type.name, 'damage-types', item.damage.damage_type.name);
+				addMentions();
+				(item.classes || []).forEach(cls => addRef('Class', cls.name || cls, 'classes', cls.name || cls));
+				(item.subclasses || []).forEach(sub => addRef('Subclass', sub.name || sub, 'subclasses', sub.name || sub));
+				break;
+
+			case 'magic-items':
+				dndEquipmentCategoryNames(item).forEach(categoryName => {
+					addRef('Equipment Category', categoryName, 'equipment-categories', categoryName);
+				});
+				(item.variants || []).forEach(v => addRef('Variant', v.name || v, 'magic-items', v.name || v));
+				addMentions();
+				break;
+
+			case 'feats':
+				if (item.prerequisites?.feature_named) {
+					addRef('Feature', item.prerequisites.feature_named, 'features', item.prerequisites.feature_named);
+				}
+				(item.prerequisite_options?.from?.options || []).forEach(option => {
+					const ability = option?.ability_score?.name;
+					if (ability) addRef('Ability', ability, 'ability-scores', ability);
+				});
+				addMentions();
+				break;
+
+			case 'backgrounds':
+				(item.ability_scores || []).forEach(a => addRef('Ability', a.name || a, 'ability-scores', a.name || a));
+				if (item.feat?.name) addRef('Origin Feat', item.feat.name, 'feats', item.feat.name);
+				(item.proficiencies || []).forEach(p => addRef('Proficiency', p.name || p, 'proficiencies', p.name || p));
+				break;
+
+			case 'poisons':
+				addMentions();
 				break;
 
 			case 'equipment':
@@ -3162,6 +3407,7 @@ async loadInventory() {
 				dndEquipmentCategoryNames(item).forEach(categoryName => {
 					addRef('Equipment Category', categoryName, 'equipment-categories', categoryName);
 				});
+				if (item.mastery?.name) addRef('Mastery', item.mastery.name, 'weapon-mastery-properties', item.mastery.name);
 				if (item.properties && Array.isArray(item.properties)) {
 					item.properties.forEach(prop => {
 						const propName = prop.name || prop;
@@ -3174,12 +3420,17 @@ async loadInventory() {
 				// languages is a string ("Common, Goblin"); calling forEach on it
 				// used to throw and fail the whole search.
 				dndLanguageList(item.languages).forEach(lang => addRef('Language', lang, 'languages', lang));
+				// Only the nine named alignments ("chaotic evil"), not
+				// "unaligned" or "any alignment".
+				if (typeof item.alignment === 'string' && /^(lawful|neutral|chaotic)( (good|neutral|evil))?$/i.test(item.alignment.trim())) {
+					const alignment = dndTitleCase(item.alignment.trim());
+					addRef('Alignment', alignment, 'alignments', alignment);
+				}
 				break;
 
 			case 'classes':
-				if (item.hit_die) {
-					refs.push({ label: 'Hit Die', value: `d${item.hit_die}` });
-				}
+				(item.saving_throws || []).forEach(a => addRef('Saving Throw', a.name || a, 'ability-scores', a.name || a));
+				(item.subclasses || []).forEach(sub => addRef('Subclass', sub.name || sub, 'subclasses', sub.name || sub));
 				break;
 
 			case 'species':
@@ -3254,6 +3505,7 @@ async loadInventory() {
 				break;
 
 			case 'proficiencies':
+				(item.backgrounds || []).forEach(b => addRef('Background', b.name || b, 'backgrounds', b.name || b));
 				if (item.classes && item.classes.length > 0) {
 					item.classes.forEach(cls => {
 						const className = cls.name || cls;
@@ -3290,6 +3542,24 @@ async loadInventory() {
 		constructor() {
 			this.equipmentCache = null;
 			this.monstersCache = null;
+			this.magicItemsCache = null;
+		}
+
+		async loadMagicItems() {
+			if (this.magicItemsCache) return this.magicItemsCache;
+			for (const url of ['/data/magic-items.json', dndApiUrl('magic-items')]) {
+				try {
+					const response = await fetch(url);
+					if (response.ok) {
+						const data = await response.json();
+						this.magicItemsCache = data.results || [];
+						return this.magicItemsCache;
+					}
+				} catch (error) {
+					console.debug(`Magic items not available from ${url}`);
+				}
+			}
+			return [];
 		}
 
 		async loadEquipment() {
@@ -3387,25 +3657,29 @@ async loadInventory() {
 			resultsDiv.innerHTML = '<div class="generator-loading">Generating loot...</div>';
 			
 			try {
-				const equipment = await this.loadEquipment();
-				
-				if (equipment.length === 0) {
+				// Magic items: none, some (each item has a 1 in 4 chance) or only.
+				const magicMode = document.getElementById('loot-magic')?.value || 'none';
+				const [equipment, magicItems] = await Promise.all([
+					magicMode === 'only' ? [] : this.loadEquipment(),
+					magicMode === 'none' ? [] : this.loadMagicItems()
+				]);
+
+				if (equipment.length === 0 && magicItems.length === 0) {
 					resultsDiv.innerHTML = '<div class="empty-state">Failed to load equipment data</div>';
 					return;
 				}
 
-				// Get random items
+				// Get random items, without repeats
+				const pools = { equipment: [...equipment], magic: [...magicItems] };
+				const takeFrom = pool => pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : null;
 				const randomItems = [];
-				const usedIndices = new Set();
-				
-				for (let i = 0; i < count && i < equipment.length; i++) {
-					let randomIndex;
-					do {
-						randomIndex = Math.floor(Math.random() * equipment.length);
-					} while (usedIndices.has(randomIndex));
-					
-					usedIndices.add(randomIndex);
-					randomItems.push(equipment[randomIndex]);
+				for (let i = 0; i < count; i++) {
+					const wantMagic = magicMode === 'only' || (magicMode === 'some' && Math.random() < 0.25);
+					const item = wantMagic
+						? takeFrom(pools.magic) || takeFrom(pools.equipment)
+						: takeFrom(pools.equipment) || takeFrom(pools.magic);
+					if (!item) break;
+					randomItems.push(item);
 				}
 
 				// Fetch details for each item
@@ -3426,9 +3700,20 @@ async loadInventory() {
 					html += `<h4>${index + 1}. ${escapeHtml(item.name || item.index || 'Unknown Item')}</h4>`;
 					html += '<div class="generator-item-meta">';
 
-					const category = dndEquipmentCategoryNames(item)[0];
-					if (category) {
-						html += `<span><strong>Category:</strong> ${escapeHtml(category)}</span>`;
+					const isMagic = Boolean(item.rarity);
+					const magicParts = isMagic ? dndMagicItemParts(item) : null;
+					if (magicParts?.typeLine) {
+						html += `<span><strong>Type:</strong> ${escapeHtml(magicParts.typeLine)}</span>`;
+					} else {
+						const category = dndEquipmentCategoryNames(item)[0];
+						if (category) {
+							html += `<span><strong>Category:</strong> ${escapeHtml(category)}</span>`;
+						}
+					}
+
+					if (isMagic) {
+						html += `<span><strong>Rarity:</strong> ${escapeHtml(item.rarity.name || item.rarity)}</span>`;
+						if (item.attunement) html += '<span><strong>Requires attunement</strong></span>';
 					}
 
 					if (item.cost) {
@@ -3451,7 +3736,8 @@ async loadInventory() {
 
 					html += '</div>';
 
-					const descParas = dndDescriptionParagraphs(item);
+					// Prose only: tables and lists don't read well run together.
+					const descParas = (magicParts ? magicParts.paragraphs : dndDescriptionParagraphs(item)).filter(dndIsProse);
 					if (descParas.length > 0) {
 						html += `<div class="generator-item-desc">${descParas.map(dndInlineHtml).join(' ')}</div>`;
 					}

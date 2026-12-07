@@ -32,15 +32,20 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 # Define all endpoints to fetch
 declare -a ENDPOINTS=(
   "ability-scores"
+  "alignments"
+  "backgrounds"
   "classes"
   "conditions"
   "damage-types"
   "equipment-categories"
   "equipment"
+  "feats"
   "features"
   "languages"
+  "magic-items"
   "magic-schools"
   "monsters"
+  "poisons"
   "proficiencies"
   "species"
   "skills"
@@ -48,6 +53,7 @@ declare -a ENDPOINTS=(
   "subclasses"
   "subspecies"
   "traits"
+  "weapon-mastery-properties"
   "weapon-properties"
 )
 
