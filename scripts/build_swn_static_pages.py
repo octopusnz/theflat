@@ -64,7 +64,7 @@ HEAD_ICONS = """\t\t<link rel="apple-touch-icon" sizes="180x180" href="/apple-to
 
 CSP = ("default-src 'self'; base-uri 'self'; form-action 'self'; "
        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com; "
-       "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://cloudflareinsights.com https://static.cloudflareinsights.com; "
+       "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://cloudflareinsights.com https://static.cloudflareinsights.com; "
        "img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-src https://www.googletagmanager.com;")
 
 GTM_HEAD = """\t\t<!-- Google Tag Manager -->

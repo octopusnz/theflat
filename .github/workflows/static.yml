@@ -190,10 +190,20 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
+
+      # Same archive actions/upload-pages-artifact builds, minus its
+      # hard-coded --exclude=.[^/]*, which drops every dot-directory and so
+      # left /.well-known/security.txt 404ing in production. _site/ is
+      # already filtered by the rsync step above.
+      - name: Archive site
+        run: tar --dereference --hard-dereference --directory _site -cvf "$RUNNER_TEMP/artifact.tar" .
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
-          path: '_site'
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

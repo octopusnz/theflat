@@ -35,7 +35,7 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 
 Every page loads Google Tag Manager (`GTM-W8RGXCTR`), which fires the GA4 Google tag. Two things to keep in step when editing pages:
 
-- **CSP.** Each page's `Content-Security-Policy` meta tag (and `CSP` in `scripts/build_swn_static_pages.py`) must allow GA4's collection hosts in `connect-src`: `*.google-analytics.com`, `*.analytics.google.com`, `*.g.doubleclick.net`, `www.google.com`. Allowing only `www.google-analytics.com` silently blocks every hit.
+- **CSP.** Each page's `Content-Security-Policy` meta tag (and `CSP` in `scripts/build_swn_static_pages.py`) must allow GA4's collection hosts in `connect-src`: `*.google-analytics.com`, `analytics.google.com`, `*.analytics.google.com`, `*.g.doubleclick.net`, `www.google.com`. Allowing only `www.google-analytics.com` silently blocks every hit, and `*.analytics.google.com` does not cover the bare `analytics.google.com` host that GA4 also posts to.
 - **Rocket Loader.** The GTM snippet carries `data-cfasync="false"` so Cloudflare Rocket Loader doesn't defer it.
 
 The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each in-app view renders it pushes a `virtual_page_view` event to `dataLayer` with a path-style `page_location` (`#/page/X` → `/swn/page/X`), `page_referrer` and the rendered `page_title`. In GTM this needs a Custom Event trigger on `virtual_page_view` and a GA4 Event tag sending `page_view` with those three parameters; turn off GA4 enhanced measurement's "page changes based on browser history events" so views aren't double-counted.
