@@ -38,12 +38,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # An API outage must not block the deploy: on failure the script
+      # falls back to the data currently live on the site (with a warning
+      # annotation), and continue-on-error covers the case where that fails
+      # too. rpg.html checks every data fetch, so missing files degrade
+      # to "lookup unavailable" rather than breaking the page.
       - name: Fetch D&D 5e API Data
+        continue-on-error: true
         run: |
           chmod +x scripts/fetch-dnd-data.sh
-          scripts/fetch-dnd-data.sh
+          DND_FALLBACK_URL="https://$(cat CNAME)/data" scripts/fetch-dnd-data.sh
 
+      # Fails if GH_STATS_TOKEN expires or the API is down; the next step
+      # then deploys the copy currently live instead of blocking the deploy.
       - name: Fetch GitHub Stats
+        id: github_stats
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
           GITHUB_USERNAME: ${{ github.repository_owner }}
@@ -171,9 +181,23 @@ jobs:
           echo "GitHub stats updated successfully!"
           cat github-stats.json
 
+      - name: Fall back to live GitHub stats
+        if: steps.github_stats.outcome == 'failure'
+        run: |
+          LIVE_URL="https://$(cat CNAME)/github-stats.json"
+          rm -f github-stats.json
+          if curl --fail --retry 3 --retry-delay 2 --retry-connrefused --max-time 60 -sS "$LIVE_URL" -o github-stats.tmp \
+             && jq -e 'has("updated_at") and has("top_repos")' github-stats.tmp > /dev/null 2>&1; then
+            mv github-stats.tmp github-stats.json
+            echo "::warning title=GitHub stats::Fetching GitHub stats failed (check the GH_STATS_TOKEN secret hasn't expired); deployed the copy currently live, last updated $(jq -r .updated_at github-stats.json)."
+          else
+            rm -f github-stats.tmp
+            echo "::warning title=GitHub stats::Fetching GitHub stats failed and the live copy couldn't be fetched either; the homepage will show its 'Error loading GitHub statistics' message until the next successful run."
+          fi
+
       - name: Build SWN static campaign pages
         run: |
-          pip install --quiet markdown
+          pip install --quiet -r requirements.txt
           python3 scripts/build_swn_static_pages.py
 
       # Publish only the site itself. Uploading the repo root also served
@@ -187,6 +211,7 @@ jobs:
             --exclude='_site/' \
             --exclude='scripts/' \
             --exclude='README.md' \
+            --exclude='requirements.txt' \
             --exclude='.gitignore'
 
       - name: Setup Pages

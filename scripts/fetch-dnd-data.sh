@@ -5,12 +5,19 @@
 #
 # The deploy workflow runs this before publishing, so a partial or empty result
 # here would ship broken data to the live site. Every endpoint is fetched to a
-# temp file and validated as JSON before it is allowed to replace the cached
-# copy, and any failure aborts the whole run.
+# temp folder and validated first; data/ is only written once the whole set
+# has arrived, so it is never a mix of fresh and missing files.
+#
+# Fallback: if any API request fails and DND_FALLBACK_URL is set (the deploy
+# workflow sets it to the live site's /data), the whole set and its meta.json
+# are taken from there instead, so an API outage doesn't block the deploy and
+# the site keeps serving the last good copy, with its real sync date. Exits 1
+# only if both sources fail.
 
 set -euo pipefail
 
-BASE_URL="https://www.dnd5eapi.co/api/2014"
+# DND_API_URL overrides the source (e.g. to simulate an outage when testing).
+BASE_URL="${DND_API_URL:-https://www.dnd5eapi.co/api/2014}"
 DATA_DIR="data"
 
 # Create data directory if it doesn't exist
@@ -41,31 +48,71 @@ declare -a ENDPOINTS=(
   "weapon-properties"
 )
 
+warn() {
+  # Shows as an annotation on the run page when running in GitHub Actions.
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::warning title=D&D data::$1"
+  else
+    echo "Warning: $1" >&2
+  fi
+}
+
+# fetch_all BASE SUFFIX: fetch every endpoint from BASE/<endpoint>SUFFIX into
+# $TMP_DIR, validating each as an index document. Returns 1 on the first
+# failure.
+fetch_all() {
+  local base="$1" suffix="$2" endpoint raw
+  for endpoint in "${ENDPOINTS[@]}"; do
+    echo "Fetching $endpoint..."
+    raw="$TMP_DIR/$endpoint.raw"
+    # --fail turns a 4xx/5xx into a non-zero exit instead of saving the error body.
+    if ! curl --fail --retry 3 --retry-delay 2 --retry-connrefused --max-time 60 -sS \
+         "$base/$endpoint$suffix" -o "$raw"; then
+      echo "Failed to fetch $base/$endpoint$suffix" >&2
+      return 1
+    fi
+    # An empty or malformed body would otherwise be written out as a zero-byte
+    # file that still passes response.ok in the browser.
+    if ! jq -e 'has("count") and has("results")' "$raw" >/dev/null 2>&1; then
+      echo "Unexpected response for $endpoint (not a JSON index document)" >&2
+      return 1
+    fi
+  done
+}
+
 echo "Fetching D&D 5e API data..."
+SOURCE="api"
+if ! fetch_all "$BASE_URL" ""; then
+  if [ -z "${DND_FALLBACK_URL:-}" ]; then
+    echo "D&D 5e API fetch failed and no DND_FALLBACK_URL is set." >&2
+    exit 1
+  fi
+  warn "D&D 5e API fetch failed; deploying the copy currently live at $DND_FALLBACK_URL instead."
+  rm -f "$TMP_DIR"/*.raw
+  if ! fetch_all "$DND_FALLBACK_URL" ".json"; then
+    warn "Fallback to $DND_FALLBACK_URL also failed; this deploy has no D&D data (rpg.html lookups will be unavailable)."
+    exit 1
+  fi
+  if ! curl --fail --retry 3 --retry-delay 2 --max-time 60 -sS "$DND_FALLBACK_URL/meta.json" -o "$TMP_DIR/meta.json" \
+     || ! jq -e 'has("synced_at") and has("entry_count")' "$TMP_DIR/meta.json" >/dev/null 2>&1; then
+    warn "Fallback meta.json missing or invalid; this deploy has no D&D data."
+    exit 1
+  fi
+  SOURCE="fallback"
+fi
 
-# Fetch each endpoint
+# Whole set validated: now write it.
 for endpoint in "${ENDPOINTS[@]}"; do
-  echo "Fetching $endpoint..."
-
-  raw="$TMP_DIR/$endpoint.raw"
-
-  # --fail turns a 4xx/5xx into a non-zero exit instead of saving the error body.
-  if ! curl --fail --retry 3 --retry-delay 2 --max-time 60 -sS \
-       "$BASE_URL/$endpoint" -o "$raw"; then
-    echo "Failed to fetch $endpoint" >&2
-    exit 1
-  fi
-
-  # An empty or malformed body would otherwise be written out as a zero-byte
-  # file that still passes response.ok in the browser.
-  if ! jq -e 'has("count") and has("results")' "$raw" >/dev/null 2>&1; then
-    echo "Unexpected response for $endpoint (not a JSON index document)" >&2
-    exit 1
-  fi
-
-  jq -c '.' "$raw" > "$DATA_DIR/$endpoint.json"
-  echo "Saved $endpoint.json ($(jq -r '.count' "$raw") entries)"
+  jq -c '.' "$TMP_DIR/$endpoint.raw" > "$DATA_DIR/$endpoint.json"
+  echo "Saved $endpoint.json ($(jq -r '.count' "$TMP_DIR/$endpoint.raw") entries)"
 done
+
+if [ "$SOURCE" = "fallback" ]; then
+  # Keep the live copy's own sync date, so the site doesn't claim fresh data.
+  cp "$TMP_DIR/meta.json" "$DATA_DIR/meta.json"
+  echo "Done (fallback): kept live data synced at $(jq -r '.synced_at' "$DATA_DIR/meta.json")."
+  exit 0
+fi
 
 echo "Writing meta.json..."
 # Sum only the endpoint files. Globbing $DATA_DIR would also pick up meta.json

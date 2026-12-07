@@ -1,0 +1,6 @@
+# Python dependencies for the SWN content scripts (scripts/build_swn_*.py).
+# Local:  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# The deploy workflow installs this too, so pages build with the same versions.
+markdown==3.11.4
+pillow==13.0.0
+pyyaml==6.0.4

@@ -42,17 +42,21 @@ The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each i
 
 ## GitHub Actions Workflows
 
-- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json`, builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), deploys it to GitHub Pages, then purges Cloudflare's cache (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` repo secrets; the step skips itself without them) — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
+- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json` (if either fetch fails, the copy currently live is deployed instead and the run shows a warning annotation, so an API outage or an expired `GH_STATS_TOKEN` never blocks a deploy), builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), deploys it to GitHub Pages, then purges Cloudflare's cache (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` repo secrets; the step skips itself without them) — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
 
 ## Scripts
 
-- `scripts/fetch-dnd-data.sh`: fetch and cache D&D 5e API data locally
+- `scripts/fetch-dnd-data.sh`: fetch and cache D&D 5e API data locally. All-or-nothing: data/ is only written once every endpoint has arrived and validated. In the deploy workflow, an API failure falls back to the set currently live on the site (`DND_FALLBACK_URL`), keeping its real sync date
 - `scripts/check-structure.sh`: diagnostic script to validate `rpg.html` structure
-- `scripts/fetch-swn-data.sh`: clone the `octopusnz/swn` vault and rebuild `swn/content/` (manual — see Data above)
+- `scripts/fetch-swn-data.sh`: clone the `octopusnz/swn` vault and rebuild `swn/content/` (manual — see Data above). Runs with the project venv (`.venv/`) when it exists; first-time setup, or after a Homebrew Python upgrade removes the venv's interpreter: `python3 -m venv --clear .venv && .venv/bin/pip install -r requirements.txt`
 - `scripts/build_swn_static_pages.py`: pre-renders each campaign entry (Sectors/Systems/Worlds/NPCs/Ships/Vehicles/Factions) to a crawlable `swn/<Folder>/<slug>/index.html` with JSON-LD, rewrites the SWN entries in `sitemap.xml`, and writes the crawlable link list between the `campaign-links` markers in `swn/index.html` — run on every deploy
 - `scripts/build_swn_manifest.py`: parses the vault's markdown/frontmatter into `swn/content/pages.json` (metadata + backlink index) and `swn/content/bodies/` (one `.md` per page), called by `fetch-swn-data.sh`
 
 Image generation tooling (drafting/requesting portrait images via the Grok Imagine API and landing them in the vault) lives in `octopusnz/swn` itself, not here — see that repo's `scripts/` and README. This repo only picks up the result on the next `fetch-swn-data.sh` run.
+
+## Python dependencies
+
+`requirements.txt` pins the packages the SWN scripts need (Markdown, Pillow, PyYAML). The deploy workflow installs it too, and Dependabot proposes updates weekly.
 
 ## Static Assets
 
