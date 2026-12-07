@@ -338,13 +338,47 @@
 
 		if (r.view === 'page') {
 			if (samePage) { proceed(); return; }
-			renderPage(r.id).then(proceed);
+			renderPage(r.id).then(proceed).then(function () {
+				if (myToken === routeToken) trackVirtualPageView();
+			});
 		} else {
 			if (r.view === 'browse') renderBrowse(r.category, r.query.q || '');
 			else if (r.view === 'section') renderSection(r.id);
 			else renderOverview();
 			proceed();
+			trackVirtualPageView();
 		}
+	}
+
+	// ---- Analytics -----------------------------------------------------------
+
+	// Views here are "#/…" fragments, which GA4 strips from page_path, and a
+	// page view's document.title is only set once its body has been fetched —
+	// so any history-change page_view GA4 fires on its own reports the wrong
+	// title and lumps every view under /swn/. Instead, once each view has
+	// actually rendered, push an explicit event carrying a path-style URL
+	// (#/page/X -> /swn/page/X) and the now-correct title. GTM maps the
+	// "virtual_page_view" event onto a GA4 page_view (see README). The first
+	// route is skipped: the Google tag's own page_view already counts the load.
+	var lastVirtualLocation = null;
+
+	function virtualLocation() {
+		var frag = (location.hash || '').replace(/^#\/?/, '');
+		return location.origin + '/swn/' + frag;
+	}
+
+	function trackVirtualPageView() {
+		var loc = virtualLocation();
+		if (lastVirtualLocation === null) { lastVirtualLocation = loc; return; }
+		if (loc === lastVirtualLocation) return;
+		window.dataLayer = window.dataLayer || [];
+		window.dataLayer.push({
+			event: 'virtual_page_view',
+			page_location: loc,
+			page_referrer: lastVirtualLocation,
+			page_title: document.title
+		});
+		lastVirtualLocation = loc;
 	}
 
 	function finishRoute(r) {

@@ -64,11 +64,11 @@ HEAD_ICONS = """\t\t<link rel="apple-touch-icon" sizes="180x180" href="/apple-to
 
 CSP = ("default-src 'self'; base-uri 'self'; form-action 'self'; "
        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com; "
-       "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://cloudflareinsights.com https://static.cloudflareinsights.com; "
+       "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://cloudflareinsights.com https://static.cloudflareinsights.com; "
        "img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-src https://www.googletagmanager.com;")
 
 GTM_HEAD = """\t\t<!-- Google Tag Manager -->
-\t\t<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+\t\t<script data-cfasync="false">(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 \t\tnew Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 \t\tj=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 \t\t'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
@@ -396,6 +396,47 @@ def render_page(page, comp, body_html, toc):
     return "\n\t\t\t".join(p for p in html_parts if p)
 
 
+def render_json_ld(page, url, description, og_image):
+    """BreadcrumbList (site > compendium > entry) plus an Article for the
+    entry. The category level is left out of the breadcrumb on purpose: its
+    only URL is a "#/browse/..." SPA fragment, which isn't crawlable."""
+    hub_url = f"{SITE_ORIGIN}/swn/"
+    article = {
+        "@type": "Article",
+        "@id": f"{url}#article",
+        "headline": page["name"],
+        "description": description,
+        "url": url,
+        "mainEntityOfPage": url,
+        # Same @ids as the homepage's graph, but with name/url inlined:
+        # Google doesn't reliably resolve an @id defined on another page.
+        "isPartOf": {"@type": "WebSite", "@id": f"{SITE_ORIGIN}/#website", "name": "theflat.gen.nz", "url": f"{SITE_ORIGIN}/"},
+        "publisher": {"@type": "Organization", "@id": f"{SITE_ORIGIN}/#organization", "name": "theflat.gen.nz", "url": f"{SITE_ORIGIN}/"},
+        "articleSection": FOLDER_SINGULAR.get(page["folder"], page["folder"]),
+        "inLanguage": "en",
+    }
+    if og_image:
+        article["image"] = og_image
+    if page.get("mtime"):
+        article["dateModified"] = page["mtime"][:10]
+    data = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "theflat.gen.nz", "item": f"{SITE_ORIGIN}/"},
+                    {"@type": "ListItem", "position": 2, "name": "SWN Campaign Compendium", "item": hub_url},
+                    {"@type": "ListItem", "position": 3, "name": page["name"], "item": url},
+                ],
+            },
+            article,
+        ],
+    }
+    # "</" inside a <script> would end the element early; JSON allows "<\/".
+    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
 def render_document(page, comp):
     page_id = page["id"]
     title = f'{page["name"]} - SWN Campaign Compendium'
@@ -412,6 +453,8 @@ def render_document(page, comp):
         og_image = SITE_ORIGIN + img
 
     main_html = render_page(page, comp, body_html, toc)
+    json_ld = render_json_ld(page, url, description, og_image)
+    twitter_card = "summary_large_image" if og_image else "summary"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -436,10 +479,12 @@ def render_document(page, comp):
 \t\t<meta property="og:url" content="{url}">
 \t\t<meta property="og:image" content="{og_image or DEFAULT_OG_IMAGE}">
 
-\t\t<meta name="twitter:card" content="summary">
+\t\t<meta name="twitter:card" content="{twitter_card}">
 \t\t<meta name="twitter:title" content="{escape_html(title)}">
 \t\t<meta name="twitter:image" content="{og_image or DEFAULT_OG_IMAGE}">
 \t\t<meta name="twitter:description" content="{escape_html(description)}">
+
+\t\t<script type="application/ld+json">{json_ld}</script>
 
 \t\t<title>{escape_html(title)}</title>
 {HEAD_ICONS}
@@ -469,6 +514,40 @@ def render_document(page, comp):
 \t</body>
 </html>
 """
+
+
+INDEX_LINKS_RE = re.compile(
+    r"(<!-- campaign-links:start.*?-->)[\s\S]*?(\n?[ \t]*<!-- campaign-links:end -->)"
+)
+
+
+def build_index_links(repo_root, campaign_pages):
+    """Write a plain list of links to every static campaign page into
+    swn/index.html, between the campaign-links markers. The hub is otherwise
+    an empty "Loading…" shell until app.js runs, so without this its raw HTML
+    has no crawlable links to the pages it's the parent of. app.js replaces
+    <main>'s contents on load, so visitors never see this list."""
+    index_path = repo_root / "swn" / "index.html"
+    src = index_path.read_text(encoding="utf-8")
+    if not INDEX_LINKS_RE.search(src):
+        raise SystemExit("swn/index.html is missing the campaign-links markers")
+
+    indent = "\t\t\t"
+    lines = [f'{indent}<nav class="campaign-index" aria-label="Campaign entries">']
+    for folder in CAMPAIGN_FOLDERS:
+        entries = sorted((p for p in campaign_pages if p["folder"] == folder), key=lambda p: p["name"].lower())
+        if not entries:
+            continue
+        lines.append(f"{indent}\t<h2>{escape_html(folder)}</h2>")
+        lines.append(f"{indent}\t<ul>")
+        for p in entries:
+            lines.append(f'{indent}\t\t<li><a href="{escape_html(page_url_relative(p["id"]))}">{escape_html(p["name"])}</a></li>')
+        lines.append(f"{indent}\t</ul>")
+    lines.append(f"{indent}</nav>")
+
+    block = "\n".join(lines)
+    new_src = INDEX_LINKS_RE.sub(lambda m: f"{m.group(1)}\n{block}{m.group(2)}", src, count=1)
+    index_path.write_text(new_src, encoding="utf-8")
 
 
 def build_sitemap(repo_root, campaign_pages):
@@ -524,8 +603,9 @@ def main():
         written += 1
 
     build_sitemap(repo_root, campaign_pages)
+    build_index_links(repo_root, campaign_pages)
 
-    print(f"Wrote {written} static campaign pages and updated sitemap.xml")
+    print(f"Wrote {written} static campaign pages and updated sitemap.xml and swn/index.html")
 
 
 if __name__ == "__main__":

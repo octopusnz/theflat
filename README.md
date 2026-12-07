@@ -27,19 +27,29 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 - `rpg-data.json`: RPG campaign tracker state
 - `darkstone.json`: Darkstone campaign data (460 KB; `rpg.html` fetches it lazily on first visit to the Characters tab, not on page load)
 - `inventory.json`: campaign inventory data
-- `urls.json`: curated links data
+- `urls.json`: IndexNow submission payload (key, sitemap and key URLs) — not read by the site; POST it to an IndexNow endpoint by hand
 - `data/`: cached D&D 5e API data (ability scores, classes, conditions, equipment, monsters, spells, etc.)
 - `swn/content/`: campaign/compendium markdown synced from [octopusnz/swn](https://github.com/octopusnz/swn), plus `meta.json`. `pages.json` holds page metadata (frontmatter, folder, category, etc.) and a precomputed backlink index, but not body text — each page's body is a separate file under `bodies/` (mirroring the vault's own folder structure, one `.md` per page) fetched only when that page is opened, so the ~380 KB of combined markdown isn't part of the app's boot payload. `Images/` holds the synced images (each full-size image gets a `.webp` sibling that the page prefers via `<picture>`, and a square thumbnail under `Images/thumb/`). GM-only "Hooks & Secrets" and "GM Notes" sections are stripped during sync since this page is public. This is a **manual** sync (not part of the automated deploy workflow) — re-run `scripts/fetch-swn-data.sh` and commit the result to publish vault updates.
 
+## Analytics
+
+Every page loads Google Tag Manager (`GTM-W8RGXCTR`), which fires the GA4 Google tag. Two things to keep in step when editing pages:
+
+- **CSP.** Each page's `Content-Security-Policy` meta tag (and `CSP` in `scripts/build_swn_static_pages.py`) must allow GA4's collection hosts in `connect-src`: `*.google-analytics.com`, `*.analytics.google.com`, `*.g.doubleclick.net`, `www.google.com`. Allowing only `www.google-analytics.com` silently blocks every hit.
+- **Rocket Loader.** The GTM snippet carries `data-cfasync="false"` so Cloudflare Rocket Loader doesn't defer it.
+
+The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each in-app view renders it pushes a `virtual_page_view` event to `dataLayer` with a path-style `page_location` (`#/page/X` → `/swn/page/X`), `page_referrer` and the rendered `page_title`. In GTM this needs a Custom Event trigger on `virtual_page_view` and a GA4 Event tag sending `page_view` with those three parameters; turn off GA4 enhanced measurement's "page changes based on browser history events" so views aren't double-counted.
+
 ## GitHub Actions Workflows
 
-- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json`, then deploys the site to GitHub Pages — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
+- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json`, builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), then deploys it to GitHub Pages — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
 
 ## Scripts
 
 - `scripts/fetch-dnd-data.sh`: fetch and cache D&D 5e API data locally
 - `scripts/check-structure.sh`: diagnostic script to validate `rpg.html` structure
 - `scripts/fetch-swn-data.sh`: clone the `octopusnz/swn` vault and rebuild `swn/content/` (manual — see Data above)
+- `scripts/build_swn_static_pages.py`: pre-renders each campaign entry (Sectors/Systems/Worlds/NPCs/Ships/Vehicles/Factions) to a crawlable `swn/<Folder>/<slug>/index.html` with JSON-LD, rewrites the SWN entries in `sitemap.xml`, and writes the crawlable link list between the `campaign-links` markers in `swn/index.html` — run on every deploy
 - `scripts/build_swn_manifest.py`: parses the vault's markdown/frontmatter into `swn/content/pages.json` (metadata + backlink index) and `swn/content/bodies/` (one `.md` per page), called by `fetch-swn-data.sh`
 
 Image generation tooling (drafting/requesting portrait images via the Grok Imagine API and landing them in the vault) lives in `octopusnz/swn` itself, not here — see that repo's `scripts/` and README. This repo only picks up the result on the next `fetch-swn-data.sh` run.

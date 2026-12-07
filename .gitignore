@@ -17,6 +17,7 @@ __pycache__/
 *.pyc
 
 # Generated at deploy time by .github/workflows/static.yml — not tracked
+/_site/
 /github-stats.json
 /data/*.json
 

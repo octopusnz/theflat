@@ -175,13 +175,25 @@ jobs:
           pip install --quiet markdown
           python3 scripts/build_swn_static_pages.py
 
+      # Publish only the site itself. Uploading the repo root also served
+      # scripts/, README.md, etc. as crawlable (and indexable) URLs.
+      - name: Stage site files
+        run: |
+          rsync -a ./ _site/ \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.venv/' \
+            --exclude='_site/' \
+            --exclude='scripts/' \
+            --exclude='README.md' \
+            --exclude='.gitignore'
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload entire repository
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
