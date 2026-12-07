@@ -17,7 +17,10 @@
 set -euo pipefail
 
 # DND_API_URL overrides the source (e.g. to simulate an outage when testing).
-BASE_URL="${DND_API_URL:-https://www.dnd5eapi.co/api/2014}"
+# Rules version: the 2024 (SRD 5.2) data. rpg.js reads the same version for
+# its live lookups (DND_API_VERSION) — keep the two in step.
+API_VERSION="2024"
+BASE_URL="${DND_API_URL:-https://www.dnd5eapi.co/api/$API_VERSION}"
 DATA_DIR="data"
 
 # Create data directory if it doesn't exist
@@ -39,11 +42,11 @@ declare -a ENDPOINTS=(
   "magic-schools"
   "monsters"
   "proficiencies"
-  "races"
+  "species"
   "skills"
   "spells"
   "subclasses"
-  "subraces"
+  "subspecies"
   "traits"
   "weapon-properties"
 )
@@ -89,13 +92,16 @@ if ! fetch_all "$BASE_URL" ""; then
   fi
   warn "D&D 5e API fetch failed; deploying the copy currently live at $DND_FALLBACK_URL instead."
   rm -f "$TMP_DIR"/*.raw
-  if ! fetch_all "$DND_FALLBACK_URL" ".json"; then
-    warn "Fallback to $DND_FALLBACK_URL also failed; this deploy has no D&D data (rpg.html lookups will be unavailable)."
+  # Check the live copy's meta.json first: it must be the same rules version.
+  # On the first deploy after a version change the live copy is still the
+  # old one, and mixing versions breaks lookups.
+  if ! curl --fail --retry 3 --retry-delay 2 --max-time 60 -sS "$DND_FALLBACK_URL/meta.json" -o "$TMP_DIR/meta.json" \
+     || ! jq -e --arg v "$API_VERSION" 'has("synced_at") and has("entry_count") and .api_version == $v' "$TMP_DIR/meta.json" >/dev/null 2>&1; then
+    warn "Fallback meta.json missing, invalid or not API version $API_VERSION; this deploy has no D&D data (rpg.html lookups will be unavailable)."
     exit 1
   fi
-  if ! curl --fail --retry 3 --retry-delay 2 --max-time 60 -sS "$DND_FALLBACK_URL/meta.json" -o "$TMP_DIR/meta.json" \
-     || ! jq -e 'has("synced_at") and has("entry_count")' "$TMP_DIR/meta.json" >/dev/null 2>&1; then
-    warn "Fallback meta.json missing or invalid; this deploy has no D&D data."
+  if ! fetch_all "$DND_FALLBACK_URL" ".json"; then
+    warn "Fallback to $DND_FALLBACK_URL also failed; this deploy has no D&D data (rpg.html lookups will be unavailable)."
     exit 1
   fi
   SOURCE="fallback"
@@ -122,6 +128,7 @@ ENTRY_COUNT=$(for endpoint in "${ENDPOINTS[@]}"; do
 done | jq -s 'add')
 
 jq -n --arg synced_at "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" --argjson entry_count "$ENTRY_COUNT" \
-  '{synced_at: $synced_at, entry_count: $entry_count}' > "$DATA_DIR/meta.json"
+  --arg api_version "$API_VERSION" \
+  '{synced_at: $synced_at, entry_count: $entry_count, api_version: $api_version}' > "$DATA_DIR/meta.json"
 
 echo "Done! $ENTRY_COUNT entries across ${#ENDPOINTS[@]} endpoints."

@@ -10,7 +10,7 @@ Octopus favicons based on icons created by [Freepik - Flaticon](https://www.flat
 
 D&D 5e data provided by the [D&D 5e API](https://www.dnd5eapi.co/) ([5e-bits/5e-srd-api](https://github.com/5e-bits/5e-srd-api)), licensed under the [MIT License](https://github.com/5e-bits/5e-srd-api/blob/main/LICENSE.md).
 
-This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at [D&D Beyond](https://dndbeyond.com/srd). The SRD 5.1 is licensed under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/legalcode).
+This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. (`rpg.html` uses the API's 2024 rules, which are SRD 5.2. Inventory items saved before that switch may include material from SRD 5.1, also CC BY 4.0.)
 
 **Stars Without Number** was created by Kevin Crawford and published by [Sine Nomine Publishing](https://sine-nomine-publishing.myshopify.com/collections/stars-without-number). The `swn/` compendium's markdown is based on files from [Dark Star Adventures](https://dark-star-adventures.itch.io/stars-without-number-markdown-files), modified for this campaign; campaign source notes live at [github.com/octopusnz/swn](https://github.com/octopusnz/swn).
 
@@ -28,7 +28,7 @@ This work includes material taken from the System Reference Document 5.1 ("SRD 5
 - `darkstone.json`: Darkstone campaign data (460 KB; `rpg.html` fetches it lazily on first visit to the Characters tab, not on page load)
 - `inventory.json`: campaign inventory data
 - `urls.json`: IndexNow submission payload (key, sitemap and key URLs) — not read by the site; POST it to an IndexNow endpoint by hand
-- `data/`: cached D&D 5e API data (ability scores, classes, conditions, equipment, monsters, spells, etc.)
+- `data/`: cached D&D 5e API data from the API's 2024 rules (SRD 5.2): ability scores, classes, conditions, equipment, monsters, species, spells, etc. `data/meta.json` records the `api_version`
 - `swn/content/`: campaign/compendium markdown synced from [octopusnz/swn](https://github.com/octopusnz/swn), plus `meta.json`. `pages.json` holds page metadata (frontmatter, folder, category, etc.) and a precomputed backlink index, but not body text — each page's body is a separate file under `bodies/` (mirroring the vault's own folder structure, one `.md` per page) fetched only when that page is opened, so the ~380 KB of combined markdown isn't part of the app's boot payload. `Images/` holds the synced images (each full-size image gets a `.webp` sibling that the page prefers via `<picture>`, narrower WebP copies at 560px and 1024px wide under `Images/w/<name>-<width>.webp` (only widths smaller than the original) that pages offer through `srcset`, and a square thumbnail under `Images/thumb/`). The widths are listed as `RESPONSIVE_WIDTHS` in `scripts/build_swn_manifest.py`, `scripts/build_swn_static_pages.py` and `swn/app.js`; keep all three in sync. GM-only "Hooks & Secrets" and "GM Notes" sections are stripped during sync since this page is public. This is a **manual** sync (not part of the automated deploy workflow) — re-run `scripts/fetch-swn-data.sh` and commit the result to publish vault updates.
 
 ## Analytics

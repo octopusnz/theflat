@@ -257,7 +257,10 @@
 
 				// Equipment API caching with local file fallback
 				async getEquipmentList() {
-					const cacheKey = 'dnd5e_equipment_cache';
+					// Versioned: a browser holding the 2014 list must not keep using it.
+					const cacheKey = 'dnd5e_2024_equipment_cache';
+					localStorage.removeItem('dnd5e_equipment_cache');
+					localStorage.removeItem('dnd5e_equipment_cache_time');
 					const cacheTTL = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 					
 					// Check if cached data exists and is fresh
@@ -287,7 +290,7 @@
 				
 				// Fallback to API if local file not available
 				try {
-					const response = await fetch('https://www.dnd5eapi.co/api/2014/equipment');
+					const response = await fetch(dndApiUrl('equipment'));
 					if (!response.ok) throw new Error('API request failed');
 					
 					const data = await response.json();
@@ -312,7 +315,7 @@
 			async getEquipmentDetail(url) {
 				try {
 					// Construct the full URL
-					const fullUrl = `https://www.dnd5eapi.co${url}`;
+					const fullUrl = dndAbsoluteUrl(url);
 					
 					const response = await fetch(fullUrl, {
 						method: 'GET',
@@ -985,26 +988,24 @@ async function showEquipmentDetails(equipment) {
 		let html = '<div class="detail-section">';
 		html += '<h3>Equipment Details</h3>';
 		
-		// Equipment Categories
-		if (details.equipment_category?.name) {
-			html += '<p><strong>Category:</strong> ' + escapeHtml(details.equipment_category.name) + '</p>';
+		// Categories (2024: several, e.g. Martial Melee Weapons, Martial Weapons)
+		const categories = dndEquipmentCategoryNames(details);
+		if (categories.length) {
+			html += '<p><strong>Category:</strong> ' + escapeHtml(categories.join(', ')) + '</p>';
 		}
 
 		if (details.gear_category?.name) {
 			html += '<p><strong>Gear Type:</strong> ' + escapeHtml(details.gear_category.name) + '</p>';
 		}
 
-		// Weapon-specific fields
+		// Weapon fields (weapon_category/weapon_range only exist in 2014 data;
+		// 2024 expresses them through the categories above)
 		if (details.weapon_category) {
 			html += '<p><strong>Weapon Type:</strong> ' + escapeHtml(details.weapon_category) + '</p>';
 		}
 
 		if (details.weapon_range) {
 			html += '<p><strong>Range:</strong> ' + escapeHtml(details.weapon_range) + '</p>';
-		}
-
-		if (details.category_range) {
-			html += '<p><strong>Classification:</strong> ' + escapeHtml(details.category_range) + '</p>';
 		}
 
 		// Damage
@@ -1016,6 +1017,17 @@ async function showEquipmentDetails(equipment) {
 			html += '<p><strong>Damage:</strong> ' + escapeHtml(damageText) + '</p>';
 		}
 
+		if (details.two_handed_damage?.damage_dice) {
+			let twoHanded = details.two_handed_damage.damage_dice;
+			if (details.two_handed_damage.damage_type?.name) twoHanded += ' ' + details.two_handed_damage.damage_type.name;
+			html += '<p><strong>Two-Handed Damage:</strong> ' + escapeHtml(twoHanded) + '</p>';
+		}
+
+		// Weapon mastery (2024)
+		if (details.mastery?.name) {
+			html += '<p><strong>Mastery:</strong> ' + escapeHtml(details.mastery.name) + '</p>';
+		}
+
 		// Range information
 		if (details.range?.normal) {
 			html += '<p><strong>Range:</strong> ' + escapeHtml(details.range.normal) + ' ft</p>';
@@ -1023,6 +1035,26 @@ async function showEquipmentDetails(equipment) {
 
 		if (details.range?.long) {
 			html += '<p><strong>Long Range:</strong> ' + escapeHtml(details.range.long) + ' ft</p>';
+		}
+
+		// Armour
+		if (details.armor_class) {
+			html += '<p><strong>Armor Class:</strong> ' + escapeHtml(dndArmorClassText(details.armor_class)) + '</p>';
+		}
+
+		if (details.str_minimum) {
+			html += '<p><strong>Strength Required:</strong> ' + escapeHtml(details.str_minimum) + '</p>';
+		}
+
+		if (details.stealth_disadvantage) {
+			html += '<p><strong>Stealth:</strong> Disadvantage</p>';
+		}
+
+		if (details.don_time || details.doff_time) {
+			const times = [];
+			if (details.don_time) times.push('don ' + details.don_time);
+			if (details.doff_time) times.push('doff ' + details.doff_time);
+			html += '<p><strong>Don / Doff:</strong> ' + escapeHtml(times.join(', ')) + '</p>';
 		}
 
 		// Weight
@@ -1036,10 +1068,8 @@ async function showEquipmentDetails(equipment) {
 			html += '<p><strong>Cost:</strong> ' + escapeHtml(details.cost.quantity) + ' ' + escapeHtml(unit) + '</p>';
 		}
 
-		// Description
-		if (details.desc && Array.isArray(details.desc) && details.desc.length > 0) {
-			html += '<p>' + details.desc.map(escapeHtml).join('</p><p>') + '</p>';
-		}
+		// Description (2024: description; 2014: desc)
+		html += dndDescriptionHtml(details);
 
 		// Special properties
 		if (details.special && Array.isArray(details.special) && details.special.length > 0) {
@@ -1096,7 +1126,7 @@ async function loadSpellIndex() {
 	}
 
 	try {
-		const response = await fetch('https://www.dnd5eapi.co/api/2014/spells');
+		const response = await fetch(dndApiUrl('spells'));
 		if (response.ok) {
 			const data = await response.json();
 			spellIndexCache = data.results || data;
@@ -1140,14 +1170,15 @@ function renderSpellDetailsHtml(spell) {
 	if (spell.concentration) html += '<p><strong>Concentration:</strong> Yes</p>';
 	if (spell.ritual) html += '<p><strong>Ritual:</strong> Yes</p>';
 
-	if (spell.desc) {
-		const descList = Array.isArray(spell.desc) ? spell.desc : [spell.desc];
-		html += descList.map(text => `<p>${escapeHtml(text)}</p>`).join('');
-	}
+	// 2024: description (string); 2014: desc (array)
+	html += dndDescriptionHtml(spell);
 
-	if (spell.higher_level && Array.isArray(spell.higher_level) && spell.higher_level.length > 0) {
-		html += '<h4>At Higher Levels</h4>';
-		html += spell.higher_level.map(text => `<p>${escapeHtml(text)}</p>`).join('');
+	// 2024: a string ("The damage increases by 1d6 for each spell slot level
+	// above 3."); 2014: an array of paragraphs.
+	const higherLevel = dndDescriptionParagraphs({ description: spell.higher_level });
+	if (higherLevel.length > 0) {
+		html += spell.level === 0 ? '<h4>Cantrip Upgrade</h4>' : '<h4>Using a Higher-Level Spell Slot</h4>';
+		html += higherLevel.map(text => `<p>${dndInlineHtml(text)}</p>`).join('');
 	}
 
 	html += '</div>';
@@ -1176,7 +1207,7 @@ async function showSpellDetails(spellName) {
 			return;
 		}
 
-		const response = await fetch(`https://www.dnd5eapi.co${entry.url}`);
+		const response = await fetch(dndAbsoluteUrl(entry.url));
 		if (!response.ok) {
 			throw new Error('Failed to load spell details');
 		}
@@ -2095,8 +2126,10 @@ async loadInventory() {
 
 		itemsContainer.innerHTML = this.inventory.items.map((item, index) => {
 			let details = [];
-			if (item.equipment_category?.name) {
-				details.push(item.equipment_category.name);
+			// Most specific category first (2024 lists several; 2014 had one).
+			const category = dndEquipmentCategoryNames(item)[0];
+			if (category) {
+				details.push(category);
 			}
 			if (item.cost?.quantity && item.cost?.unit) {
 				details.push(item.cost.quantity + ' ' + item.cost.unit);
@@ -2262,6 +2295,84 @@ async loadInventory() {
 			.replace(/>/g, '&gt;')
 			.replace(/"/g, '&quot;')
 			.replace(/'/g, '&#39;');
+	}
+
+	// ---- D&D 5e API helpers -------------------------------------------------
+	// The site uses the API's 2024 rules (SRD 5.2). scripts/fetch-dnd-data.sh
+	// caches the same version under /data (its API_VERSION) — keep the two in
+	// step. Function declarations rather than consts: they're hoisted, and
+	// code above this point runs before this line is reached.
+	function dndApiUrl(path) {
+		return 'https://www.dnd5eapi.co/api/2024/' + path;
+	}
+
+	// Records carry their own API path in `url` ("/api/2024/spells/fireball").
+	function dndAbsoluteUrl(path) {
+		return 'https://www.dnd5eapi.co' + path;
+	}
+
+	// 2024 records use `description` (usually one string with \n breaks and
+	// **bold** markers, sometimes an array); 2014 ones, and a few 2024 types
+	// such as magic items, use `desc` (an array, or a string). Normalised to
+	// a list of plain paragraphs.
+	function dndDescriptionParagraphs(item) {
+		if (!item) return [];
+		const raw = (item.description !== undefined && item.description !== null
+			&& !(Array.isArray(item.description) && item.description.length === 0))
+			? item.description
+			: item.desc;
+		const list = Array.isArray(raw) ? raw : (raw === undefined || raw === null ? [] : [raw]);
+		return list
+			.flatMap(p => String(p).split(/\n+/))
+			.map(p => p.trim())
+			.filter(Boolean);
+	}
+
+	// Escapes first, then turns the API's **bold** markers into <strong>.
+	function dndInlineHtml(text) {
+		return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+	}
+
+	function dndDescriptionHtml(item) {
+		return dndDescriptionParagraphs(item).map(p => `<p>${dndInlineHtml(p)}</p>`).join('');
+	}
+
+	// 2024 equipment lists several categories (equipment_categories: e.g.
+	// Martial Melee Weapons, Martial Weapons, Weapons); 2014 equipment and
+	// 2024 magic items have a single equipment_category.
+	function dndEquipmentCategoryNames(item) {
+		if (Array.isArray(item?.equipment_categories)) {
+			return item.equipment_categories.map(c => c?.name).filter(Boolean);
+		}
+		if (item?.equipment_category?.name) return [item.equipment_category.name];
+		return [];
+	}
+
+	// Armour class as text. Equipment: { base, dex_bonus, max_bonus }.
+	// Monsters: [{ value, type?, armor?: [{ name }], desc? }].
+	function dndArmorClassText(ac) {
+		if (ac === undefined || ac === null) return '';
+		if (Array.isArray(ac)) {
+			return ac.map(entry => {
+				if (entry === null || typeof entry !== 'object') return String(entry);
+				const armorNames = Array.isArray(entry.armor) ? entry.armor.map(a => a?.name).filter(Boolean) : [];
+				const note = armorNames.length ? armorNames.join(', ') : (entry.desc || (entry.type && entry.type !== 'dex' ? entry.type : ''));
+				return note ? `${entry.value} (${note})` : String(entry.value);
+			}).join(', ');
+		}
+		if (typeof ac === 'object') {
+			if (ac.base === undefined) return ac.value !== undefined ? String(ac.value) : '';
+			if (!ac.dex_bonus) return String(ac.base);
+			return ac.max_bonus ? `${ac.base} + Dex modifier (max ${ac.max_bonus})` : `${ac.base} + Dex modifier`;
+		}
+		return String(ac);
+	}
+
+	// A monster's languages are a comma-separated string ("Common, Goblin").
+	function dndLanguageList(value) {
+		if (Array.isArray(value)) return value.map(v => v?.name || v).filter(Boolean);
+		if (typeof value !== 'string') return [];
+		return value.split(',').map(l => l.trim()).filter(l => l && l !== '-' && l.toLowerCase() !== 'none');
 	}
 
 	function getStatValue(list, statId) {
@@ -2740,7 +2851,7 @@ async loadInventory() {
 			}
 
 			// Fall back to API
-			const url = `https://www.dnd5eapi.co/api/2014/${type}`;
+			const url = dndApiUrl(type);
 			try {
 				const response = await fetch(url);
 				if (response.ok) {
@@ -2792,7 +2903,7 @@ async loadInventory() {
 					try {
 						// Try to get full details if available
 						if (item.url) {
-							const response = await fetch(`https://www.dnd5eapi.co${item.url}`);
+							const response = await fetch(dndAbsoluteUrl(item.url));
 							if (response.ok) {
 								return await response.json();
 							}
@@ -2826,13 +2937,10 @@ async loadInventory() {
 
 		html += `</div>`;
 
-		// Add description if available
-		if (item.desc) {
-			if (Array.isArray(item.desc)) {
-				html += `<div class="search-result-description">${item.desc.map(d => `<p>${escapeHtml(d)}</p>`).join('')}</div>`;
-			} else if (typeof item.desc === 'string') {
-				html += `<div class="search-result-description"><p>${escapeHtml(item.desc)}</p></div>`;
-			}
+		// Description (2024: description; 2014 and magic items: desc)
+		const descriptionHtml = dndDescriptionHtml(item);
+		if (descriptionHtml) {
+			html += `<div class="search-result-description">${descriptionHtml}</div>`;
 		}
 
 		// Add cross-references if available
@@ -2856,13 +2964,11 @@ async loadInventory() {
 		let html = '';
 
 		switch(type) {
-			case 'equipment':
-				if (item.equipment_category) html += `<p><strong>Category:</strong> ${escapeHtml(item.equipment_category.name)}</p>`;
+			case 'equipment': {
+				const categories = dndEquipmentCategoryNames(item);
+				if (categories.length) html += `<p><strong>Category:</strong> ${escapeHtml(categories.join(', '))}</p>`;
 				if (item.weapon_category) html += `<p><strong>Weapon Type:</strong> ${escapeHtml(item.weapon_category)}</p>`;
-				if (item.armor_class) {
-					const acValue = typeof item.armor_class === 'object' ? item.armor_class.value : item.armor_class;
-					html += `<p><strong>AC:</strong> ${escapeHtml(acValue)}</p>`;
-				}
+				if (item.armor_class) html += `<p><strong>AC:</strong> ${escapeHtml(dndArmorClassText(item.armor_class))}</p>`;
 				if (item.cost) html += `<p><strong>Cost:</strong> ${escapeHtml(item.cost.quantity)} ${escapeHtml(item.cost.unit)}</p>`;
 				if (item.weight) html += `<p><strong>Weight:</strong> ${escapeHtml(item.weight)} lb.</p>`;
 				if (item.damage) {
@@ -2876,8 +2982,10 @@ async loadInventory() {
 					const propNames = item.properties.map(p => escapeHtml(p.name || p)).join(', ');
 					html += `<p><strong>Properties:</strong> ${propNames}</p>`;
 				}
-				if (item.rarity) html += `<p><strong>Rarity:</strong> ${escapeHtml(item.rarity)}</p>`;
+				if (item.mastery?.name) html += `<p><strong>Mastery:</strong> ${escapeHtml(item.mastery.name)}</p>`;
+				if (item.rarity) html += `<p><strong>Rarity:</strong> ${escapeHtml(item.rarity.name || item.rarity)}</p>`;
 				break;
+			}
 
 			case 'spells':
 				if (item.level !== undefined) {
@@ -2902,20 +3010,16 @@ async loadInventory() {
 				if (item.size) html += `<p><strong>Size:</strong> ${escapeHtml(item.size)}</p>`;
 				if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(item.type)}</p>`;
 				if (item.alignment) html += `<p><strong>Alignment:</strong> ${escapeHtml(item.alignment)}</p>`;
-				if (item.armor_class) {
-					const acValue = typeof item.armor_class === 'object' ? item.armor_class.base : item.armor_class;
-					const acDesc = typeof item.armor_class === 'object' ? ` (${item.armor_class.description})` : '';
-					html += `<p><strong>AC:</strong> ${escapeHtml(acValue)}${escapeHtml(acDesc)}</p>`;
-				}
+				if (item.armor_class) html += `<p><strong>AC:</strong> ${escapeHtml(dndArmorClassText(item.armor_class))}</p>`;
 				if (item.hit_points) html += `<p><strong>Hit Points:</strong> ${escapeHtml(item.hit_points)}</p>`;
-				if (item.hit_die) html += `<p><strong>Hit Dice:</strong> ${escapeHtml(item.hit_dice)}</p>`;
+				if (item.hit_dice) html += `<p><strong>Hit Dice:</strong> ${escapeHtml(item.hit_dice)}</p>`;
 				if (item.speed) {
 					const speedStr = typeof item.speed === 'object'
 						? Object.entries(item.speed).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`).join(', ')
 						: escapeHtml(item.speed);
 					html += `<p><strong>Speed:</strong> ${speedStr}</p>`;
 				}
-				if (item.language) html += `<p><strong>Languages:</strong> ${escapeHtml(item.language)}</p>`;
+				if (item.languages) html += `<p><strong>Languages:</strong> ${escapeHtml(item.languages)}</p>`;
 				break;
 
 			case 'classes':
@@ -2928,16 +3032,18 @@ async loadInventory() {
 				}
 				break;
 
-			case 'races':
-				if (item.ability_bonuses) {
-					const bonuses = item.ability_bonuses.map(b => `${escapeHtml(b.ability_score.name)} +${escapeHtml(b.bonus)}`).join(', ');
-					html += `<p><strong>Ability Bonuses:</strong> ${bonuses}</p>`;
-				} else if (item.ability_bonus_options) {
-					html += `<p><strong>Flexible Ability Bonus Available</strong></p>`;
-				}
-				if (item.speed) html += `<p><strong>Base Walking Speed:</strong> ${escapeHtml(item.speed)} ft.</p>`;
-				if (item.language_desc) html += `<p><strong>Languages:</strong> ${escapeHtml(item.language_desc)}</p>`;
+			// 2024 replaces races with species: no fixed ability bonuses (those
+			// moved to backgrounds), and subraces become subspecies (lineages).
+			case 'species':
+				if (item.type) html += `<p><strong>Creature Type:</strong> ${escapeHtml(item.type)}</p>`;
 				if (item.size) html += `<p><strong>Size:</strong> ${escapeHtml(item.size)}</p>`;
+				if (item.speed) html += `<p><strong>Base Walking Speed:</strong> ${escapeHtml(item.speed)} ft.</p>`;
+				if (Array.isArray(item.traits) && item.traits.length > 0) {
+					html += `<p><strong>Traits:</strong> ${item.traits.map(t => escapeHtml(t.name || t)).join(', ')}</p>`;
+				}
+				if (Array.isArray(item.subspecies) && item.subspecies.length > 0) {
+					html += `<p><strong>Subspecies:</strong> ${item.subspecies.map(t => escapeHtml(t.name || t)).join(', ')}</p>`;
+				}
 				break;
 
 			case 'skills':
@@ -2955,29 +3061,32 @@ async loadInventory() {
 				break;
 
 			case 'languages':
-				if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(item.type)}</p>`;
+				if (item.is_rare !== undefined) html += `<p><strong>Type:</strong> ${item.is_rare ? 'Rare' : 'Standard'}</p>`;
+				else if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(item.type)}</p>`;
 				if (item.script) html += `<p><strong>Script:</strong> ${escapeHtml(item.script)}</p>`;
+				if (item.note) html += `<p><strong>Note:</strong> ${escapeHtml(item.note)}</p>`;
 				break;
 
 			case 'traits':
-				if (item.races && Array.isArray(item.races) && item.races.length > 0) {
-					html += `<p><strong>Races:</strong> ${item.races.map(r => escapeHtml(r.name || r)).join(', ')}</p>`;
+				if (Array.isArray(item.species) && item.species.length > 0) {
+					html += `<p><strong>Species:</strong> ${item.species.map(r => escapeHtml(r.name || r)).join(', ')}</p>`;
 				}
-				if (item.subraces && Array.isArray(item.subraces) && item.subraces.length > 0) {
-					html += `<p><strong>Subraces:</strong> ${item.subraces.map(s => escapeHtml(s.name || s)).join(', ')}</p>`;
+				if (Array.isArray(item.subspecies) && item.subspecies.length > 0) {
+					html += `<p><strong>Subspecies:</strong> ${item.subspecies.map(s => escapeHtml(s.name || s)).join(', ')}</p>`;
 				}
 				break;
 
 			case 'features':
 				if (item.class) html += `<p><strong>Class:</strong> ${escapeHtml(item.class.name || item.class)}</p>`;
 				if (item.subclass) html += `<p><strong>Subclass:</strong> ${escapeHtml(item.subclass.name || item.subclass)}</p>`;
-				if (item.level) html += `<p><strong>Available at Level:</strong> ${escapeHtml(item.level)}</p>`;
+				// 2024: level is a class-level reference ({ name: "Fighter 2" }); 2014: a number.
+				if (item.level) html += `<p><strong>Available at Level:</strong> ${escapeHtml(typeof item.level === 'object' ? item.level.name : item.level)}</p>`;
 				break;
 
 			case 'proficiencies':
 				if (item.type) html += `<p><strong>Type:</strong> ${escapeHtml(item.type)}</p>`;
-				if (item.races && Array.isArray(item.races) && item.races.length > 0) {
-					html += `<p><strong>Available to Races:</strong> ${item.races.map(r => escapeHtml(r.name || r)).join(', ')}</p>`;
+				if (Array.isArray(item.backgrounds) && item.backgrounds.length > 0) {
+					html += `<p><strong>Granted by Backgrounds:</strong> ${item.backgrounds.map(b => escapeHtml(b.name || b)).join(', ')}</p>`;
 				}
 				if (item.classes && Array.isArray(item.classes) && item.classes.length > 0) {
 					html += `<p><strong>Available to Classes:</strong> ${item.classes.map(c => escapeHtml(c.name || c)).join(', ')}</p>`;
@@ -2989,14 +3098,17 @@ async loadInventory() {
 
 			case 'subclasses':
 				if (item.class) html += `<p><strong>Class:</strong> ${escapeHtml(item.class.name || item.class)}</p>`;
-				if (item.subclass_flavor) html += `<p><strong>Flavor:</strong> ${escapeHtml(item.subclass_flavor)}</p>`;
+				if (item.summary) html += `<p><strong>Summary:</strong> ${escapeHtml(item.summary)}</p>`;
+				else if (item.subclass_flavor) html += `<p><strong>Flavor:</strong> ${escapeHtml(item.subclass_flavor)}</p>`;
+				if (Array.isArray(item.features) && item.features.length > 0) {
+					html += `<p><strong>Features:</strong> ${item.features.map(f => escapeHtml(f.level ? `${f.name} (level ${f.level})` : f.name)).join(', ')}</p>`;
+				}
 				break;
 
-			case 'subraces':
-				if (item.race) html += `<p><strong>Parent Race:</strong> ${escapeHtml(item.race.name || item.race)}</p>`;
-				if (item.ability_bonuses) {
-					const subraceBonus = item.ability_bonuses.map(b => `${escapeHtml(b.ability_score.name)} +${escapeHtml(b.bonus)}`).join(', ');
-					html += `<p><strong>Additional Ability Bonuses:</strong> ${subraceBonus}</p>`;
+			case 'subspecies':
+				if (item.species) html += `<p><strong>Species:</strong> ${escapeHtml(item.species.name || item.species)}</p>`;
+				if (Array.isArray(item.traits) && item.traits.length > 0) {
+					html += `<p><strong>Traits:</strong> ${item.traits.map(t => escapeHtml(t.name || t)).join(', ')}</p>`;
 				}
 				break;
 
@@ -3014,7 +3126,7 @@ async loadInventory() {
 
 			case 'ability-scores':
 				if (item.full_name) html += `<p><strong>Full Name:</strong> ${escapeHtml(item.full_name)}</p>`;
-				if (item.description) html += `<p><strong>Description:</strong> ${escapeHtml(item.description)}</p>`;
+				// The description itself is rendered below the metadata.
 				break;
 		}
 
@@ -3047,10 +3159,9 @@ async loadInventory() {
 						addRef('Damage Type', damageType, 'damage-types', damageType);
 					}
 				}
-				if (item.equipment_category) {
-					const categoryName = item.equipment_category.name;
+				dndEquipmentCategoryNames(item).forEach(categoryName => {
 					addRef('Equipment Category', categoryName, 'equipment-categories', categoryName);
-				}
+				});
 				if (item.properties && Array.isArray(item.properties)) {
 					item.properties.forEach(prop => {
 						const propName = prop.name || prop;
@@ -3060,13 +3171,9 @@ async loadInventory() {
 				break;
 
 			case 'monsters':
-				if (item.languages && item.languages.length > 0) {
-					item.languages.forEach(lang => addRef('Language', lang, 'languages', lang));
-				} else if (item.language) {
-					item.language.split(',').map(l => l.trim()).forEach(lang => {
-						if (lang) addRef('Language', lang, 'languages', lang);
-					});
-				}
+				// languages is a string ("Common, Goblin"); calling forEach on it
+				// used to throw and fail the whole search.
+				dndLanguageList(item.languages).forEach(lang => addRef('Language', lang, 'languages', lang));
 				break;
 
 			case 'classes':
@@ -3075,7 +3182,19 @@ async loadInventory() {
 				}
 				break;
 
-			case 'races':
+			case 'species':
+				if (Array.isArray(item.subspecies)) {
+					item.subspecies.forEach(sub => {
+						const subName = sub.name || sub;
+						addRef('Subspecies', subName, 'subspecies', subName);
+					});
+				}
+				if (Array.isArray(item.traits)) {
+					item.traits.forEach(trait => {
+						const traitName = trait.name || trait;
+						addRef('Trait', traitName, 'traits', traitName);
+					});
+				}
 				break;
 
 			case 'features':
@@ -3096,10 +3215,10 @@ async loadInventory() {
 				}
 				break;
 
-			case 'subraces':
-				if (item.race) {
-					const raceName = item.race.name || item.race;
-					addRef('Race', raceName, 'races', raceName);
+			case 'subspecies':
+				if (item.species) {
+					const speciesName = item.species.name || item.species;
+					addRef('Species', speciesName, 'species', speciesName);
 				}
 				break;
 
@@ -3120,27 +3239,21 @@ async loadInventory() {
 				break;
 
 			case 'traits':
-				if (item.races && item.races.length > 0) {
-					item.races.forEach(race => {
-						const raceName = race.name || race;
-						addRef('Race', raceName, 'races', raceName);
+				if (Array.isArray(item.species)) {
+					item.species.forEach(sp => {
+						const speciesName = sp.name || sp;
+						addRef('Species', speciesName, 'species', speciesName);
 					});
 				}
-				if (item.subraces && item.subraces.length > 0) {
-					item.subraces.forEach(subrace => {
-						const subraceName = subrace.name || subrace;
-						addRef('Subrace', subraceName, 'subraces', subraceName);
+				if (Array.isArray(item.subspecies)) {
+					item.subspecies.forEach(sub => {
+						const subName = sub.name || sub;
+						addRef('Subspecies', subName, 'subspecies', subName);
 					});
 				}
 				break;
 
 			case 'proficiencies':
-				if (item.races && item.races.length > 0) {
-					item.races.forEach(race => {
-						const raceName = race.name || race;
-						addRef('Race', raceName, 'races', raceName);
-					});
-				}
 				if (item.classes && item.classes.length > 0) {
 					item.classes.forEach(cls => {
 						const className = cls.name || cls;
@@ -3197,7 +3310,7 @@ async loadInventory() {
 
 			// Fallback to API
 			try {
-				const response = await fetch('https://www.dnd5eapi.co/api/2014/equipment');
+				const response = await fetch(dndApiUrl('equipment'));
 				if (response.ok) {
 					const data = await response.json();
 					this.equipmentCache = data.results || [];
@@ -3228,7 +3341,7 @@ async loadInventory() {
 
 			// Fallback to API
 			try {
-				const response = await fetch('https://www.dnd5eapi.co/api/2014/monsters');
+				const response = await fetch(dndApiUrl('monsters'));
 				if (response.ok) {
 					const data = await response.json();
 					this.monstersCache = data.results || [];
@@ -3243,7 +3356,7 @@ async loadInventory() {
 
 		async getEquipmentDetails(url) {
 			try {
-				const fullUrl = `https://www.dnd5eapi.co${url}`;
+				const fullUrl = dndAbsoluteUrl(url);
 				const response = await fetch(fullUrl);
 				if (response.ok) {
 					return await response.json();
@@ -3256,7 +3369,7 @@ async loadInventory() {
 
 		async getMonsterDetails(url) {
 			try {
-				const fullUrl = `https://www.dnd5eapi.co${url}`;
+				const fullUrl = dndAbsoluteUrl(url);
 				const response = await fetch(fullUrl);
 				if (response.ok) {
 					return await response.json();
@@ -3313,8 +3426,9 @@ async loadInventory() {
 					html += `<h4>${index + 1}. ${escapeHtml(item.name || item.index || 'Unknown Item')}</h4>`;
 					html += '<div class="generator-item-meta">';
 
-					if (item.equipment_category) {
-						html += `<span><strong>Category:</strong> ${escapeHtml(item.equipment_category.name)}</span>`;
+					const category = dndEquipmentCategoryNames(item)[0];
+					if (category) {
+						html += `<span><strong>Category:</strong> ${escapeHtml(category)}</span>`;
 					}
 
 					if (item.cost) {
@@ -3332,14 +3446,14 @@ async loadInventory() {
 					}
 
 					if (item.armor_class) {
-						const ac = typeof item.armor_class === 'object' ? item.armor_class.base : item.armor_class;
-						html += `<span><strong>AC:</strong> ${escapeHtml(ac)}</span>`;
+						html += `<span><strong>AC:</strong> ${escapeHtml(dndArmorClassText(item.armor_class))}</span>`;
 					}
 
 					html += '</div>';
 
-					if (item.desc && Array.isArray(item.desc) && item.desc.length > 0) {
-						html += `<div class="generator-item-desc">${item.desc.map(escapeHtml).join(' ')}</div>`;
+					const descParas = dndDescriptionParagraphs(item);
+					if (descParas.length > 0) {
+						html += `<div class="generator-item-desc">${descParas.map(dndInlineHtml).join(' ')}</div>`;
 					}
 
 					html += '</div>';
@@ -3417,10 +3531,7 @@ async loadInventory() {
 					}
 
 					if (monster.armor_class) {
-						const ac = typeof monster.armor_class === 'object' ?
-							(monster.armor_class[0]?.value || monster.armor_class.value || monster.armor_class.base) :
-							monster.armor_class;
-						html += `<span><strong>AC:</strong> ${escapeHtml(ac)}</span>`;
+						html += `<span><strong>AC:</strong> ${escapeHtml(dndArmorClassText(monster.armor_class))}</span>`;
 					}
 
 					if (monster.hit_points) {
@@ -4203,7 +4314,7 @@ async loadInventory() {
 				if (!meta || !meta.synced_at) return;
 				const d = new Date(meta.synced_at);
 				if (isNaN(d.getTime())) return;
-				let text = 'D&D 5e data synced ' + d.toISOString().slice(0, 10);
+				let text = 'D&D 5e' + (meta.api_version ? ' (' + meta.api_version + ' rules)' : '') + ' data synced ' + d.toISOString().slice(0, 10);
 				if (meta.entry_count) text += ' · ' + meta.entry_count + ' entries';
 				el.textContent = text;
 			})
