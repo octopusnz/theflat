@@ -25,6 +25,7 @@ Usage: build_swn_static_pages.py [repo_root]  (defaults to CWD)
 import html
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -52,6 +53,16 @@ STAT_FIELDS = [
 ]
 
 DEFAULT_OG_IMAGE = f"{SITE_ORIGIN}/apple-touch-icon.png"
+
+# Sitemap entries that aren't campaign pages, and the repo files whose last
+# commit dates them. Bing and Yandex use <lastmod> to decide what to recrawl
+# (and scripts/indexnow.py uses it to decide what to notify them about), so
+# it has to move when the page does. Paths missing from git are ignored.
+TOP_LEVEL_SOURCES = {
+    f"{SITE_ORIGIN}/": ["index.html"],
+    f"{SITE_ORIGIN}/rpg.html": ["rpg.html", "rpg.js", "rpg.css"],
+    f"{SITE_ORIGIN}/swn/": ["swn/index.html", "swn/app.js", "swn/swn.css", "swn/content/pages.json"],
+}
 
 HEAD_ICONS = """\t\t<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 \t\t<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -573,6 +584,27 @@ def build_index_links(repo_root, campaign_pages):
     index_path.write_text(new_src, encoding="utf-8")
 
 
+def git_lastmod(repo_root, paths):
+    """Committer date (W3C datetime) of the newest commit touching any of
+    paths, or None when git can't answer reliably: not a repo, git missing,
+    or a shallow clone, where every file would date to the one commit
+    fetched. The deploy workflow checks out full history for this."""
+    try:
+        shallow = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--is-shallow-repository"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if shallow != "false":
+            return None
+        out = subprocess.run(
+            ["git", "-C", str(repo_root), "log", "-1", "--format=%cI", "--", *paths],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        return out or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def build_sitemap(repo_root, campaign_pages):
     sitemap_path = repo_root / "sitemap.xml"
     ET.register_namespace("", SITEMAP_NS)
@@ -590,6 +622,16 @@ def build_sitemap(repo_root, campaign_pages):
         loc = loc_el.text if loc_el is not None else ""
         if loc.startswith(prefix) and loc != prefix:
             root.remove(url_el)
+            continue
+        if loc in TOP_LEVEL_SOURCES:
+            lastmod = git_lastmod(repo_root, TOP_LEVEL_SOURCES[loc])
+            if lastmod:
+                lastmod_el = url_el.find("s:lastmod", ns)
+                if lastmod_el is None:
+                    lastmod_el = ET.SubElement(url_el, f"{{{SITEMAP_NS}}}lastmod")
+                lastmod_el.text = lastmod
+            else:
+                print(f"warning: no git date for {loc}; kept its existing <lastmod>", file=sys.stderr)
 
     for page in campaign_pages:
         url_el = ET.SubElement(root, f"{{{SITEMAP_NS}}}url")
@@ -601,6 +643,84 @@ def build_sitemap(repo_root, campaign_pages):
     tree.write(sitemap_path, encoding="UTF-8", xml_declaration=True)
     with open(sitemap_path, "a", encoding="utf-8") as f:
         f.write("\n")
+
+
+INDEX_JSON_LD_RE = re.compile(
+    r"(<!-- swn-jsonld:start.*?-->)[\s\S]*?(\n?[ \t]*<!-- swn-jsonld:end -->)"
+)
+LLMS_LINKS_RE = re.compile(
+    r"(<!-- swn-pages:start.*?-->)[\s\S]*?(\n?<!-- swn-pages:end -->)"
+)
+
+
+def sorted_by_folder(campaign_pages):
+    for folder in CAMPAIGN_FOLDERS:
+        entries = sorted((p for p in campaign_pages if p["folder"] == folder), key=lambda p: p["name"].lower())
+        if entries:
+            yield folder, entries
+
+
+def build_index_json_ld(repo_root, campaign_pages):
+    """Structured data for the compendium hub, between the swn-jsonld markers
+    in swn/index.html's <head>: a CollectionPage whose ItemList is every
+    static campaign page, so search engines can read the hub's children
+    without running app.js."""
+    index_path = repo_root / "swn" / "index.html"
+    src = index_path.read_text(encoding="utf-8")
+    if not INDEX_JSON_LD_RE.search(src):
+        raise SystemExit("swn/index.html is missing the swn-jsonld markers")
+
+    hub_url = f"{SITE_ORIGIN}/swn/"
+    items = []
+    for _, entries in sorted_by_folder(campaign_pages):
+        for p in entries:
+            items.append({"@type": "ListItem", "position": len(items) + 1, "name": p["name"], "url": page_url(p["id"])})
+    data = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "@id": f"{hub_url}#page",
+                "name": "SWN Campaign Compendium",
+                "description": "Stars Without Number campaign compendium — factions, worlds, NPCs, ships and rules reference for the Kestrel System campaign.",
+                "url": hub_url,
+                "inLanguage": "en",
+                "isPartOf": {"@type": "WebSite", "@id": f"{SITE_ORIGIN}/#website", "name": "theflat.gen.nz", "url": f"{SITE_ORIGIN}/"},
+                "publisher": {"@type": "Organization", "@id": f"{SITE_ORIGIN}/#organization", "name": "theflat.gen.nz", "url": f"{SITE_ORIGIN}/"},
+                "mainEntity": {"@type": "ItemList", "numberOfItems": len(items), "itemListElement": items},
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "theflat.gen.nz", "item": f"{SITE_ORIGIN}/"},
+                    {"@type": "ListItem", "position": 2, "name": "SWN Campaign Compendium", "item": hub_url},
+                ],
+            },
+        ],
+    }
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    indent = "\t\t"
+    block = f'{indent}<script type="application/ld+json">{payload}</script>'
+    new_src = INDEX_JSON_LD_RE.sub(lambda m: f"{m.group(1)}\n{block}{m.group(2)}", src, count=1)
+    index_path.write_text(new_src, encoding="utf-8")
+
+
+def build_llms_links(repo_root, campaign_pages):
+    """List every static campaign page in llms.txt, between the swn-pages
+    markers, so LLM tools that read it get direct links to the lore."""
+    llms_path = repo_root / "llms.txt"
+    src = llms_path.read_text(encoding="utf-8")
+    if not LLMS_LINKS_RE.search(src):
+        raise SystemExit("llms.txt is missing the swn-pages markers")
+
+    lines = []
+    for folder, entries in sorted_by_folder(campaign_pages):
+        lines.append(f"\n### {folder}\n")
+        for p in entries:
+            lines.append(f"- [{escape_md_label(p['name'])}]({page_url(p['id'])})")
+    block = "\n".join(lines)
+    new_src = LLMS_LINKS_RE.sub(lambda m: f"{m.group(1)}\n{block}\n{m.group(2)}", src, count=1)
+    llms_path.write_text(new_src, encoding="utf-8")
 
 
 def main():
@@ -627,8 +747,10 @@ def main():
 
     build_sitemap(repo_root, campaign_pages)
     build_index_links(repo_root, campaign_pages)
+    build_index_json_ld(repo_root, campaign_pages)
+    build_llms_links(repo_root, campaign_pages)
 
-    print(f"Wrote {written} static campaign pages and updated sitemap.xml and swn/index.html")
+    print(f"Wrote {written} static campaign pages and updated sitemap.xml, swn/index.html and llms.txt")
 
 
 if __name__ == "__main__":

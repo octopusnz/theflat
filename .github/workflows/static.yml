@@ -12,6 +12,11 @@ on:
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      indexnow_all:
+        description: 'Submit every URL to IndexNow, not just changed ones'
+        type: boolean
+        default: false
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
@@ -37,6 +42,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history: the sitemap dates top-level pages by their last
+          # commit, which a shallow clone can't tell.
+          fetch-depth: 0
 
       # An API outage must not block the deploy: on failure the script
       # falls back to the data currently live on the site (with a warning
@@ -275,6 +284,12 @@ jobs:
           echo "github-pages artifact still not listed after 60s."
           exit 1
 
+      # The sitemap as it is before this deploy, for the IndexNow step to
+      # compare against. A failure here only means IndexNow is skipped.
+      - name: Snapshot live sitemap
+        continue-on-error: true
+        run: curl --fail --retry 3 --max-time 30 -sS "https://$(cat CNAME)/sitemap.xml" -o "$RUNNER_TEMP/live-sitemap.xml"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
@@ -303,3 +318,13 @@ jobs:
             exit 1
           fi
           echo "Cloudflare cache purged."
+
+      # Tell Bing (and DuckDuckGo, Copilot), Yandex and the other IndexNow
+      # engines which pages changed, by comparing the old and new sitemaps.
+      # Runs whenever the deploy succeeded, even if the purge failed, and
+      # only warns on errors.
+      - name: Notify IndexNow
+        if: ${{ !cancelled() && steps.deployment.outcome == 'success' }}
+        run: |
+          python3 scripts/indexnow.py "$RUNNER_TEMP/live-sitemap.xml" _site/sitemap.xml \
+            ${{ inputs.indexnow_all && '--all' || '' }}
