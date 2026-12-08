@@ -1675,7 +1675,9 @@ function showItemDetails(category, itemId) {
 			} else if (category === 'equipment') {
 				hideDetailPanel();
 				showEquipmentPanel();
-			} else {
+			} else if (category) {
+				// Rules-search buttons share .category-item for the highlight but
+				// carry data-search-type instead; their own handler navigates.
 				hideEquipmentPanel();
 				showCategoryList(category);
 			}
