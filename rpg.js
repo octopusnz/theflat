@@ -2638,7 +2638,7 @@ async loadInventory() {
 		let speed = (data.race?.weightSpeeds?.normal?.walk || 30) + sumBonus('speed') + sumBonus('speed-walking');
 		const strengthShort = armor?.definition?.strengthRequirement && scores[1] < armor.definition.strengthRequirement;
 		if (strengthShort) speed -= 10;
-		const speedNote = strengthShort ? `−10 ft: ${armor.definition.name} needs STR ${armor.definition.strengthRequirement}` : '';
+		const speedNote = strengthShort ? `−10 ft (${armor.definition.name}, STR ${armor.definition.strengthRequirement})` : '';
 
 		const sizeMod = modifiers.find(m => m.type === 'size');
 		const size = sizeMod?.friendlySubtypeName || 'Medium';
@@ -2802,8 +2802,6 @@ async loadInventory() {
 					<div class="cs-death-row"><span class="cs-box-sub">Failures</span>${csDots(3, deathSaves.failCount || 0, `${deathSaves.failCount || 0} failures`)}</div>
 					<div class="cs-box-label">Death Saves</div>
 				</div>
-			</div>
-			<div class="cs-strip">
 				${csBox('Proficiency Bonus', formatMod(ch.prof))}
 				${csBox('Initiative', formatMod(ch.initiative))}
 				${csBox('Speed', `${ch.speed} ft`, ch.speedNote)}
@@ -3028,7 +3026,8 @@ async loadInventory() {
 						item.isAttuned ? '<abbr class="cs-flag" title="Attuned">A</abbr>' : ''
 					].join('');
 					const weight = def.weight ? `${+(def.weight * (item.quantity || 1) / (def.bundleSize || 1)).toFixed(2)} lb` : '—';
-					return `<tr><th scope="row">${escapeHtml(def.name || 'Item')} ${badges}${def.magic && def.rarity ? `<span class="cs-item-meta">${escapeHtml(def.rarity)}</span>` : ''}</th><td class="cs-num">${item.quantity || 1}</td><td class="cs-num">${weight}</td></tr>`;
+					const rarity = def.magic && def.rarity ? ` title="${escapeHtml(def.rarity)} magic item"` : '';
+					return `<tr><th scope="row"${rarity}>${escapeHtml(def.name || 'Item')}${def.magic ? '<span class="cs-magic" aria-label="magic item">*</span>' : ''} ${badges}</th><td class="cs-num">${item.quantity || 1}</td><td class="cs-num">${weight}</td></tr>`;
 				}).join('')}
 			</tbody>`).join('');
 
@@ -3072,8 +3071,13 @@ async loadInventory() {
 
 				<div class="cs-body">
 					<div class="cs-col-abilities">
-						<div class="cs-abilities"><div class="cs-ability-stack">${CS_ABILITIES.slice(0, 3).map(abilityBlock).join('')}</div><div class="cs-ability-stack">${CS_ABILITIES.slice(3).map(abilityBlock).join('')}</div></div>
-						${trainingRows ? `<section class="cs-panel"><h3>Equipment Training &amp; Proficiencies</h3><dl class="cs-training">${trainingRows}</dl></section>` : ''}
+						<div class="cs-abilities">
+							<div class="cs-ability-stack">
+								${CS_ABILITIES.slice(0, 3).map(abilityBlock).join('')}
+								${trainingRows ? `<section class="cs-panel"><h3>Proficiencies</h3><dl class="cs-training">${trainingRows}</dl></section>` : ''}
+							</div>
+							<div class="cs-ability-stack">${CS_ABILITIES.slice(3).map(abilityBlock).join('')}</div>
+						</div>
 					</div>
 					<div class="cs-col-main">
 						<section class="cs-panel">

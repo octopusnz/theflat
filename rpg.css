@@ -1827,10 +1827,10 @@ html.theme-light {
 		--cs-type: "Courier Prime", "Courier New", Courier, monospace;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 10px;
 		max-width: 1400px;
 		margin: 0 auto;
-		padding: 26px 28px 30px;
+		padding: 18px 20px 22px;
 		color: var(--ink);
 		font-family: var(--cs-print);
 		background:
@@ -1863,7 +1863,7 @@ html.theme-light {
 		align-items: end;
 		/* <header>: undo the site header's background and padding */
 		background: none;
-		padding: 0 0 12px;
+		padding: 0 0 8px;
 		border-bottom: 3px solid var(--ink);
 	}
 
@@ -1882,7 +1882,7 @@ html.theme-light {
 
 	.cs-name {
 		font-family: var(--cs-type);
-		font-size: 1.55rem;
+		font-size: 1.4rem;
 		font-weight: 700;
 		line-height: 1.2;
 		border-bottom: 1.5px solid var(--ink);
@@ -1903,7 +1903,7 @@ html.theme-light {
 	.cs-identity {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-		gap: 8px 16px;
+		gap: 4px 14px;
 		margin: 0;
 	}
 
@@ -1929,7 +1929,8 @@ html.theme-light {
 	.cs-box-sub,
 	.cs-training dt,
 	.cs-slot-level {
-		font-size: 0.72rem;
+		font-size: 0.66rem;
+		line-height: 1.2;
 		font-weight: 700;
 		font-variant: small-caps;
 		letter-spacing: 0.08em;
@@ -1938,16 +1939,18 @@ html.theme-light {
 	}
 
 	/* Ruled boxes */
+	/* One band, as on the printed form: AC, HP, hit dice, death saves,
+	   then the single-number boxes. */
 	.cs-vitals {
 		display: grid;
-		grid-template-columns: 110px minmax(220px, 2fr) minmax(120px, 1fr) minmax(160px, 1fr);
-		gap: 10px;
+		grid-template-columns: 84px minmax(180px, 2fr) minmax(96px, 1fr) minmax(130px, 1.2fr) repeat(auto-fit, minmax(80px, 1fr));
+		gap: 6px;
 	}
 
 	.cs-strip {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-		gap: 10px;
+		gap: 6px;
 	}
 
 	.cs-box,
@@ -1959,7 +1962,7 @@ html.theme-light {
 	}
 
 	.cs-box {
-		padding: 8px 6px 6px;
+		padding: 4px 4px 3px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -1970,13 +1973,14 @@ html.theme-light {
 
 	.cs-box-value {
 		font-family: var(--cs-type);
-		font-size: 1.35rem;
+		font-size: 1.2rem;
 		font-weight: 700;
 		line-height: 1.1;
 	}
 
 	.cs-box-note {
-		font-size: 0.72rem;
+		font-size: 0.64rem;
+		line-height: 1.2;
 		font-style: italic;
 		color: var(--ink-soft);
 	}
@@ -1991,13 +1995,13 @@ html.theme-light {
 		flex-direction: column;
 		align-items: center;
 		justify-content: flex-start;
-		padding-top: 4px;
+		padding-top: 0;
 		text-align: center;
 	}
 
 	.cs-ac svg {
-		width: 66px;
-		height: 74px;
+		width: 50px;
+		height: 56px;
 	}
 
 	.cs-ac path {
@@ -2008,11 +2012,11 @@ html.theme-light {
 
 	.cs-ac-value {
 		position: absolute;
-		top: 24px;
+		top: 14px;
 		left: 0;
 		right: 0;
 		font-family: var(--cs-type);
-		font-size: 1.6rem;
+		font-size: 1.3rem;
 		font-weight: 700;
 	}
 
@@ -2027,11 +2031,11 @@ html.theme-light {
 	}
 
 	.cs-hp-grid > div:first-child .cs-box-value {
-		font-size: 2rem;
+		font-size: 1.6rem;
 	}
 
 	.cs-death {
-		gap: 6px;
+		gap: 3px;
 	}
 
 	.cs-death-row {
@@ -2066,14 +2070,14 @@ html.theme-light {
 	/* Body */
 	.cs-body {
 		display: grid;
-		grid-template-columns: minmax(380px, 1fr) minmax(0, 2fr);
-		gap: 12px;
+		grid-template-columns: minmax(360px, 1fr) minmax(0, 2fr);
+		gap: 8px;
 		align-items: start;
 	}
 
 	.cs-page-two {
 		grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-		padding-top: 14px;
+		padding-top: 10px;
 		border-top: 4px double var(--ink);
 	}
 
@@ -2082,26 +2086,26 @@ html.theme-light {
 	.cs-col-side {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 8px;
 		min-width: 0;
 	}
 
 	.cs-abilities {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 10px;
+		gap: 8px;
 		align-items: start;
 	}
 
 	.cs-ability-stack {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 8px;
 	}
 
 	/* Ability: black name bar, typed score in a box, modifier beside it */
 	.cs-ability {
-		padding: 0 8px 6px;
+		padding: 0 8px 3px;
 	}
 
 	.cs-ability-head {
@@ -2109,10 +2113,10 @@ html.theme-light {
 		grid-template-columns: auto 1fr;
 		grid-template-areas: "name name" "score mod";
 		align-items: center;
-		gap: 6px 10px;
+		gap: 4px 8px;
 		background: none;
-		padding: 0 0 6px;
-		margin: 0 -8px 6px;
+		padding: 0 0 4px;
+		margin: 0 -8px 3px;
 		border-bottom: 1.5px solid var(--ink);
 	}
 
@@ -2135,7 +2139,7 @@ html.theme-light {
 		padding: 2px 4px;
 		border: 2px solid var(--ink);
 		font-family: var(--cs-type);
-		font-size: 1.5rem;
+		font-size: 1.3rem;
 		font-weight: 700;
 		line-height: 1.1;
 		text-align: center;
@@ -2161,15 +2165,16 @@ html.theme-light {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		font-size: 0.86rem;
+		font-size: 0.82rem;
+		line-height: 1.3;
 	}
 
 	.cs-check {
 		display: grid;
-		grid-template-columns: 12px 2.6em 1fr;
+		grid-template-columns: 12px 2.4em 1fr;
 		align-items: center;
 		gap: 6px;
-		padding: 2px 0;
+		padding: 1px 0;
 		border-bottom: 1px dotted var(--ink-soft);
 	}
 
@@ -2205,13 +2210,13 @@ html.theme-light {
 
 	/* Panels with black heading bars */
 	.cs-panel {
-		padding: 0 12px 10px;
+		padding: 0 10px 6px;
 		min-width: 0;
 	}
 
 	.cs-panel > h3 {
-		margin: 0 -12px 8px;
-		padding: 3px 12px;
+		margin: 0 -10px 4px;
+		padding: 2px 10px;
 		background: var(--ink);
 		color: var(--paper);
 		font-size: 0.82rem;
@@ -2222,7 +2227,7 @@ html.theme-light {
 	}
 
 	.cs-subhead {
-		margin: 12px 0 4px !important;
+		margin: 8px 0 2px !important;
 		padding-bottom: 2px;
 		border-bottom: 1.5px solid var(--ink);
 		font-size: 0.8rem;
@@ -2234,7 +2239,7 @@ html.theme-light {
 	.cs-pair {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 12px;
+		gap: 8px;
 		align-items: start;
 	}
 
@@ -2249,8 +2254,8 @@ html.theme-light {
 		margin: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		font-size: 0.88rem;
+		gap: 3px;
+		font-size: 0.82rem;
 	}
 
 	.cs-training dd {
@@ -2263,12 +2268,13 @@ html.theme-light {
 	.cs-table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 0.84rem;
+		font-size: 0.8rem;
+		line-height: 1.3;
 	}
 
 	.cs-table th,
 	.cs-table td {
-		padding: 4px 7px;
+		padding: 2px 6px;
 		text-align: left;
 		vertical-align: top;
 		border-bottom: 1px solid var(--ink-soft);
@@ -2293,6 +2299,11 @@ html.theme-light {
 
 	.cs-table tbody th {
 		font-weight: 700;
+	}
+
+	/* Damage (weapons) and casting time (spells): keep on one line */
+	.cs-table tbody td:nth-child(3) {
+		white-space: nowrap;
 	}
 
 	.cs-table tr.is-muted {
@@ -2320,7 +2331,7 @@ html.theme-light {
 	}
 
 	.cs-group th {
-		padding-top: 10px !important;
+		padding-top: 6px !important;
 		font-family: var(--cs-print) !important;
 		font-size: 0.76rem;
 		font-variant: small-caps;
@@ -2365,38 +2376,44 @@ html.theme-light {
 		white-space: nowrap;
 	}
 
-	.cs-item-meta {
-		margin-left: 6px;
-		font-family: var(--cs-print);
-		font-size: 0.74rem;
-		font-weight: 400;
-		font-style: italic;
-		color: var(--ink-soft);
+	.cs-magic {
+		margin-left: 1px;
+		font-weight: 700;
+		vertical-align: super;
+		font-size: 0.7em;
 	}
 
 	/* Features: collapsible rules text */
+	/* Newspaper columns, filled top to bottom like a printed list; an
+	   opened feature spans them all. */
 	.cs-features {
-		display: flex;
-		flex-direction: column;
+		columns: 3 240px;
+		column-gap: 18px;
 	}
 
 	.cs-feature {
+		break-inside: avoid;
 		border-bottom: 1px solid var(--ink-soft);
 	}
 
-	.cs-feature:last-child {
-		border-bottom: 0;
+	.cs-feature[open] {
+		column-span: all;
 	}
 
+	/* Plain text flow with a hanging "+", so long names wrap under
+	   themselves rather than dropping to a new line. */
 	.cs-feature summary,
 	.cs-feature-plain {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 10px;
-		padding: 6px 0;
+		display: block;
+		padding: 3px 0 3px 1.1em;
+		text-indent: -1.1em;
 		cursor: pointer;
 		list-style: none;
+	}
+
+	.cs-feature-meta {
+		margin-left: 6px;
+		white-space: nowrap;
 	}
 
 	.cs-feature-plain {
@@ -2409,7 +2426,9 @@ html.theme-light {
 
 	.cs-feature summary::before {
 		content: "+";
-		width: 0.9em;
+		display: inline-block;
+		width: 1.1em;
+		text-indent: 0;
 		font-family: var(--cs-type);
 		font-weight: 700;
 	}
@@ -2422,11 +2441,11 @@ html.theme-light {
 		font-weight: 700;
 		font-variant: small-caps;
 		letter-spacing: 0.04em;
-		font-size: 1rem;
+		font-size: 0.92rem;
 	}
 
 	.cs-feature-meta {
-		font-size: 0.78rem;
+		font-size: 0.72rem;
 		font-style: italic;
 		color: var(--ink-soft);
 	}
@@ -2435,15 +2454,16 @@ html.theme-light {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		margin-left: auto;
+		margin-left: 10px;
+		text-indent: 0;
 		font-size: 0.74rem;
 		font-style: italic;
 		color: var(--ink-soft);
 	}
 
 	.cs-feature-body {
-		padding: 0 0 10px 1.3em;
-		font-size: 0.9rem;
+		padding: 0 0 8px 1.3em;
+		font-size: 0.86rem;
 		line-height: 1.5;
 		text-align: justify;
 		hyphens: auto;
@@ -2470,14 +2490,14 @@ html.theme-light {
 
 	/* Spellcasting */
 	.cs-spell-stats {
-		margin-bottom: 10px;
+		margin-bottom: 4px;
 	}
 
 	.cs-slots {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 6px 16px;
-		padding: 6px 0;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: 3px 14px;
+		padding: 4px 0;
 	}
 
 	.cs-slot {
@@ -2501,7 +2521,7 @@ html.theme-light {
 		padding-left: 1.4rem;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 4px;
 	}
 
 	.cs-attunement li {
@@ -2521,7 +2541,7 @@ html.theme-light {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		padding: 4px 2px;
+		padding: 2px;
 		border: 1.5px solid var(--ink);
 	}
 
@@ -2535,6 +2555,17 @@ html.theme-light {
 		white-space: pre-line;
 		font-family: var(--cs-type);
 		font-size: 0.9rem;
+	}
+
+	@media (max-width: 1200px) {
+		.cs-vitals {
+			grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+		}
+
+		.cs-hp,
+		.cs-death {
+			grid-column: span 2;
+		}
 	}
 
 	@media (max-width: 1100px) {
@@ -2552,10 +2583,6 @@ html.theme-light {
 		.cs {
 			padding: 16px 12px 20px;
 			outline-offset: 3px;
-		}
-
-		.cs-vitals {
-			grid-template-columns: 96px minmax(0, 1fr);
 		}
 
 		.cs-strip {
