@@ -67,6 +67,8 @@ Image generation tooling (drafting/requesting portrait images via the Grok Imagi
 - `favicon-16x16.png` / `favicon-32x32.png` / `favicon-96x96.png` / `favicon.ico` / `favicon.svg`: favicons
 - `map.jpg` / `map.webp`: campaign map image. `rpg.html` loads the WebP and falls back to the JPEG if the browser can't decode it, so both must stay in sync. Regenerate the WebP after changing the JPEG:
   `python3 -c "from PIL import Image; Image.open('map.jpg').convert('RGB').save('map.webp', quality=75, method=6)"`
+- `fonts/`: the character sheet's fonts, [EB Garamond](https://github.com/octaviopardo/EBGaramond12) and [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime), both under the SIL Open Font License 1.1 (each folder keeps its `OFL.txt`, which the licence requires). They are Latin-only WOFF2 subsets cut from the TTFs in [google/fonts](https://github.com/google/fonts) with fontTools (`pip install fonttools brotli`); EB Garamond keeps its weight axis (400–700) and real small caps. To rebuild one:
+  `pyftsubset Font.ttf --unicodes="U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" --layout-features="kern,liga,clig,calt,smcp,c2sc,onum,lnum,pnum,tnum,case,frac,sups,ccmp,mark,mkmk" --flavor=woff2 --output-file=Font-latin.woff2` (for EB Garamond, first limit the axis with `fonttools varLib.instancer "EBGaramond[wght].ttf" wght=400:700`, or `wght=400` for the italic)
 - `robots.txt`: crawler rules
 - `sitemap.xml`: sitemap for search engines
 - `humans.txt`: human-friendly site attribution/metadata
