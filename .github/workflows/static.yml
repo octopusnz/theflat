@@ -214,6 +214,32 @@ jobs:
             --exclude='requirements.txt' \
             --exclude='.gitignore'
 
+      # Minify the published JavaScript (the repo keeps the readable source).
+      # Only whitespace, comments and local names change: top-level names stay,
+      # so inline scripts that call into these files keep working. Each file
+      # gets a source map (with the original source embedded), which browsers
+      # fetch only when dev tools are open. If esbuild can't be fetched or
+      # fails, the readable files deploy unchanged rather than blocking the
+      # deploy. Bump the pinned version deliberately.
+      - name: Minify JavaScript
+        working-directory: _site
+        run: |
+          mapfile -t files < <(find . -name '*.js' ! -name '*.min.js' ! -path './.*' -type f | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No JavaScript to minify."
+            exit 0
+          fi
+          # In place: esbuild writes nothing if the build fails, so a failure
+          # leaves the readable files as they were.
+          before=$(cat "${files[@]}" | gzip -9 | wc -c)
+          if npx --yes esbuild@0.28.2 "${files[@]}" --minify --sourcemap \
+               --outdir=. --outbase=. --allow-overwrite --log-level=warning; then
+            after=$(cat "${files[@]}" | gzip -9 | wc -c)
+            echo "Minified ${#files[@]} file(s): ${before} -> ${after} bytes gzipped."
+          else
+            echo "::warning title=Minify::esbuild failed; deployed the unminified JavaScript."
+          fi
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 

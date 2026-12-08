@@ -42,7 +42,7 @@ The SWN compendium (`swn/app.js`) routes with `#/…` fragments, so after each i
 
 ## GitHub Actions Workflows
 
-- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json` (if either fetch fails, the copy currently live is deployed instead and the run shows a warning annotation, so an API outage or an expired `GH_STATS_TOKEN` never blocks a deploy), builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), deploys it to GitHub Pages, then purges Cloudflare's cache (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` repo secrets; the step skips itself without them) — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
+- `.github/workflows/static.yml`: fetches D&D 5e API data, refreshes `github-stats.json` (if either fetch fails, the copy currently live is deployed instead and the run shows a warning annotation, so an API outage or an expired `GH_STATS_TOKEN` never blocks a deploy), builds the static SWN pages, stages the site into `_site/` (leaving out `scripts/`, `.github/`, `README.md` and other non-site files so they aren't served), minifies the staged JavaScript with esbuild (pinned in the workflow; every `.js` except `*.min.js`, each with a source map; the repo keeps the readable source, and if esbuild fails the readable files deploy with a warning), deploys it to GitHub Pages, then purges Cloudflare's cache (needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` repo secrets; the step skips itself without them) — triggers on pushes to `main`, daily at 01:00 UTC, and manually via `workflow_dispatch`
 
 ## Scripts
 
