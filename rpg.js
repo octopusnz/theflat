@@ -3034,7 +3034,7 @@ async loadInventory() {
 
 		const attuned = inventory.filter(item => item.isAttuned).map(item => item.definition?.name);
 		const attunementHtml = Array.from({ length: 3 }, (_, i) =>
-			`<li class="${attuned[i] ? '' : 'is-empty'}">${escapeHtml(attuned[i] || 'Empty slot')}</li>`).join('');
+			attuned[i] ? `<li>${escapeHtml(attuned[i])}</li>` : '<li class="is-empty"><span class="visually-hidden">Empty slot</span></li>').join('');
 
 		const currencies = data.currencies || {};
 		const coinsHtml = ['cp', 'sp', 'ep', 'gp', 'pp'].map(coin =>
@@ -3061,8 +3061,9 @@ async loadInventory() {
 			<article class="cs" aria-label="Character sheet">
 				<header class="cs-header">
 					<div class="cs-title">
+						<div class="cs-record" aria-hidden="true">Character Record</div>
 						<h3 class="cs-name">${escapeHtml(name)}</h3>
-						<div class="cs-level">Level ${ch.level}</div>
+						<div class="cs-level">level <strong>${ch.level}</strong></div>
 					</div>
 					<dl class="cs-identity">${identity.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>
 				</header>
