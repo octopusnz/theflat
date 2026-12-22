@@ -3,4 +3,4 @@
 # The deploy workflow installs this too, so pages build with the same versions.
 markdown==3.11.4
 pillow==13.0.0
-pyyaml==6.0.4
+pyyaml==6.0.5
